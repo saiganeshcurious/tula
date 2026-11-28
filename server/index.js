@@ -34,7 +34,7 @@ const baseUrl = (req) => process.env.PUBLIC_URL?.replace(/\/$/, '') || `${req.he
 
 function state() {
   const ctx = E.context(db);
-  const recent = db.prepare("SELECT id FROM entries WHERE status != 'void' ORDER BY id DESC LIMIT 12").all().map((r) => E.getEntry(db, r.id));
+  const recent = db.prepare("SELECT id FROM entries WHERE status != 'void' ORDER BY ts DESC, id DESC LIMIT 12").all().map((r) => E.getEntry(db, r.id));
   const open = db.prepare("SELECT id FROM entries WHERE kind='sale' AND mode='upi' AND status='open' ORDER BY id DESC LIMIT 20").all().map((r) => E.getEntry(db, r.id));
   return {
     shop: ctx.shop, voice: hasKey(), demo: DEMO,
