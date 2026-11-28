@@ -250,6 +250,13 @@ document.addEventListener('click', async (e) => {
   if (m) post(`/api/messages/${m.dataset.msg}/sent`).then(refresh);
   if (e.target.closest('[data-close]') || e.target.id === 'sheet') $('#sheet').hidden = true;
 });
+$('#sendAll').addEventListener('click', async () => {
+  const r = await api('/api/statements');
+  openSheet(`<p class="eyebrow">Month end</p><h2 style="margin:0">${r.count} statements · ₹${inr(r.total)} due</h2>
+    ${r.statements.map((st) => `<div class="row" style="cursor:default"><div><b>${esc(st.to)}</b><div class="sub">${st.kind === 'company' ? 'company account' : 'khata'}</div></div>
+      <div style="display:flex;gap:8px;align-items:center"><span class="amt due">₹${inr(st.total)}</span><a class="btn go" style="min-height:38px;padding:8px 12px" href="${esc(st.wa)}" target="_blank" rel="noopener">Send</a></div></div>`).join('')}
+    <button class="btn ghost" data-close>Close</button>`);
+});
 function openSheet(html) { $('#sheetBody').innerHTML = html; $('#sheet').hidden = false; }
 
 $('#itemForm').addEventListener('submit', async (e) => {

@@ -132,6 +132,13 @@ async function api(req, res, path) {
 
   if (path === '/api/khata' && m === 'GET') return send(res, 200, { people: E.khataList(db), companies: E.companyList(db) });
   if ((mm = path.match(/^\/api\/statement\/(person|company)\/(\d+)$/))) return send(res, 200, E.statement(db, mm[1], Number(mm[2]), baseUrl(req)));
+  if (path === '/api/statements' && m === 'GET') {
+    // Month end: one statement per company, and one per person who is not in a company.
+    const out = [];
+    for (const c of E.companyList(db)) if (c.balance > 0) out.push({ kind: 'company', id: c.id, ...E.statement(db, 'company', c.id, baseUrl(req)) });
+    for (const a of E.khataList(db)) if (a.balance > 0 && !a.company_id) out.push({ kind: 'person', id: a.id, ...E.statement(db, 'person', a.id, baseUrl(req)) });
+    return send(res, 200, { count: out.length, total: out.reduce((s, x) => s + x.total, 0), statements: out });
+  }
   if ((mm = path.match(/^\/api\/messages\/(\d+)\/sent$/)) && m === 'POST') { db.prepare("UPDATE messages SET status='opened_for_owner' WHERE id=?").run(Number(mm[1])); return send(res, 200, { ok: true }); }
 
   if (path === '/api/items' && m === 'GET') return send(res, 200, E.context(db).items);

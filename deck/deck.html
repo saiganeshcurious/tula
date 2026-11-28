@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ganana · pitch deck</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Instrument+Sans:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+@page { size: 1280px 720px; margin: 0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0C0E12; font-family: "Instrument Sans", system-ui, sans-serif; color: #F3F1EC; }
+.s { width: 1280px; height: 720px; padding: 64px 80px; display: flex; flex-direction: column; gap: 22px; page-break-after: always; position: relative; overflow: hidden; }
+.s:last-child { page-break-after: auto; }
+.k { font-family: "JetBrains Mono", monospace; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; color: #A4A9B4; }
+h1, h2 { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; margin: 0; letter-spacing: -.02em; line-height: 1.05; }
+h1 { font-size: 88px; } h2 { font-size: 48px; }
+p, li { font-size: 24px; line-height: 1.45; margin: 0; max-width: 1080px; }
+ul { margin: 0; padding-left: 28px; display: grid; gap: 10px; }
+.m { color: #FFB224; } .g { color: #2BD47D; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.box { background: #161A21; border-radius: 18px; padding: 22px 24px; display: grid; gap: 8px; align-content: start; }
+.box b { font-size: 22px; } .box p { font-size: 20px; color: #D9D6CF; }
+.big { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 56px; }
+.say { font-family: "JetBrains Mono", monospace; font-size: 20px; color: #FFB224; }
+table { border-collapse: collapse; width: 100%; font-size: 21px; }
+td, th { text-align: left; padding: 10px 12px; border-bottom: 1px solid #2A303B; vertical-align: top; }
+th { font-family: "JetBrains Mono", monospace; font-size: 14px; color: #A4A9B4; text-transform: uppercase; letter-spacing: .06em; }
+.foot { position: absolute; bottom: 28px; left: 80px; right: 80px; display: flex; justify-content: space-between; font-size: 15px; color: #6E7480; font-family: "JetBrains Mono", monospace; }
+</style>
+</head>
+<body>
+
+<section class="s" style="justify-content:center">
+  <div class="k">Livelihoods and small business · Scaler × Wispr Flow, India Runs on Voice</div>
+  <h1>गणना <span class="m">Ganana</span></h1>
+  <p style="font-size:36px">Speak the order. The count is done.</p>
+  <p>A voice-first counter and khata for India's small sellers. The owner says the order the way he already says it out loud, in any Indian language or a mix with English. Ganana works out the bill, takes payment or puts it on the customer's khata, reads it back, and keeps every regular's account.</p>
+  <p class="say">Live: see the link in our submission · Code: github.com/saiganeshcurious/ganana</p>
+</section>
+
+<section class="s">
+  <div class="k">The problem</div>
+  <h2>Every Indian counter runs on the spoken word, and on paper</h2>
+  <ul>
+    <li>At a tech-park food stall, a tea stall, a tiffin service, a milk round or a kirana, the order is said out loud. Then someone writes it on a slip, someone works it out on a calculator, and someone types it into a POS if there is one.</li>
+    <li>Regulars eat on credit (khata, udhaar, hisab). The tab lives in a notebook or in the owner's head. Entries get missed, totals go wrong, and month end brings arguments about who owes what.</li>
+    <li>Office regulars at food courts are often settled by the company. Today that is a spreadsheet someone makes at month end, if at all.</li>
+    <li>Typing during a lunch rush does not happen. Billing and khata apps need typing, a menu tap per item, and usually English or one language.</li>
+  </ul>
+</section>
+
+<section class="s">
+  <div class="k">Who it is for, and how many</div>
+  <h2>The owner or counter staff, with one hand free, a noisy counter and a Rs 10,000 phone</h2>
+  <div class="cols3">
+    <div class="box"><span class="big m">~1.3 crore</span><p>kirana shops in India alone (Invest India estimate), plus canteens, food court stalls, tea stalls, tiffin and milk sellers in every city.</p></div>
+    <div class="box"><span class="big">8.9 crore</span><p>registered small businesses (Udyam, July 2026); 99% are micro businesses.</p></div>
+    <div class="box"><span class="big g">71% · 94%</span><p>of small merchants run their business on a smartphone (PayNearby 2025), and 94% accept UPI (Department of Financial Services survey).</p></div>
+  </div>
+  <p>They speak Kannada, Hindi, Tamil, Telugu, Bengali or Marathi, mixed with English. Ganana never asks them to pick a language. First users: stalls in Bengaluru and Hyderabad tech-park food courts, where the same regulars eat every day and many are billed to a company.</p>
+</section>
+
+<section class="s">
+  <div class="k">The solution</div>
+  <h2>One sentence in. The bill, the payment and the khata follow.</h2>
+  <table>
+    <tr><th>The owner says</th><th>Ganana does</th></tr>
+    <tr><td class="say">ek chicken biryani, ek coke</td><td>Bill ₹210 from the menu, read back aloud, UPI QR on the customer screen. Marked paid by itself when the money lands.</td></tr>
+    <tr><td class="say">Sai, oka habanero burrito, khata</td><td>₹180 on Sai's khata. Read back with his new total. Sai gets a WhatsApp line with a pay link.</td></tr>
+    <tr><td class="say">Priya, Scaler, eradu coffee</td><td>Goes on Priya's line inside the Scaler company account. One statement for Scaler at month end.</td></tr>
+    <tr><td class="say">2 chai, 1 samosa, cash, 100 diya</td><td>₹50 cash. Says "give back 50".</td></tr>
+    <tr><td class="say">Ravi ne 500 UPI se diye</td><td>Ravi's khata goes down by ₹500; he gets a receipt.</td></tr>
+    <tr><td class="say">aaj kitna collection hua? · who owes the most?</td><td>Answered aloud, in the language asked.</td></tr>
+  </table>
+</section>
+
+<section class="s">
+  <div class="k">Why voice comes first</div>
+  <h2>The order is already spoken. We make that sentence the record.</h2>
+  <div class="cols">
+    <ul>
+      <li>No forms, no menu tapping, no language setting. One button, one sentence.</li>
+      <li>Speaking takes five seconds and needs no second person to write or add up.</li>
+      <li>The read-back is the check: the owner hears the total in his own language before anything is saved.</li>
+    </ul>
+    <ul>
+      <li><b>The AI only understands. Plain code decides.</b> Prices come from the shop's menu; totals, change, balances and payment matching are our code, so the spoken total is always the computed total.</li>
+      <li><b>Never marks a bill paid on a guess.</b> One clear match, or it asks.</li>
+      <li><b>Credit only for people the owner knows</b>, from the phone's contacts.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="s">
+  <div class="k">Proof</div>
+  <h2>It works, and we measured it</h2>
+  <div class="cols3">
+    <div class="box"><span class="big g">47 / 52</span><p>spoken orders came out exactly right: type, payment mode, customer and rupee amount, across 7 languages (Telugu, Hindi, Kannada, Tamil, English, Bengali, Marathi), each played clean and with background counter noise.</p></div>
+    <div class="box"><span class="big">0.59 s</span><p>median time from the end of speech to the bill on screen, end to end.</p></div>
+    <div class="box"><span class="big m">5 misses</span><p>were all speech-to-text mishearings (for example "mooru" heard as "mool"). The spoken read-back lets the owner catch them before saving. Every result is on the app's Tested page.</p></div>
+  </div>
+  <p>Also verified: a fresh clone of the public repo starts with one command and works with no API keys (typed orders, demo shop); 10 automated tests cover pricing, khata, company accounts, repayments, payment matching and undo.</p>
+</section>
+
+<section class="s">
+  <div class="k">How it is built, and what it depends on</div>
+  <h2>A small server, one web app, a thin Android shell</h2>
+  <div class="cols">
+    <ul>
+      <li><b>Speech to text:</b> Sarvam AI Saaras v4, mixed-language mode, language detected automatically.</li>
+      <li><b>Understanding:</b> Sarvam sarvam-105b returns structure only (customer, items, quantities, khata or cash).</li>
+      <li><b>Read-back voice:</b> Sarvam Bulbul v3, in the owner's language.</li>
+      <li><b>Everything else is ours:</b> menu pricing, ledger, company accounts, payment matching, statements, UPI links (Node and SQLite).</li>
+      <li><b>Money:</b> no payment gateway. Customers pay the shop's own UPI; the Android app reads the shop's payment alert and matches it to the bill.</li>
+    </ul>
+    <ul>
+      <li><b>If Sarvam gets costly or goes down:</b> the browser's and phone's own speech recognition for Indian languages, open models such as AI4Bharat IndicConformer self-hosted, any LLM for the small JSON step, and the phone's own voice for read-back. The ledger and rules never depend on a vendor.</li>
+      <li><b>Cost today:</b> a busy stall (150 spoken orders a day, about 4 seconds each) uses about 10 minutes of speech to text a day, roughly ₹5 at list price. Read-back is cached and kept short.</li>
+      <li><b>WhatsApp:</b> messages are ready to send in one tap today; the official WhatsApp Business route (about ₹0.12 a message) at scale.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="s">
+  <div class="k">Why others have not done this</div>
+  <h2>Voice is spent on the customer. Nobody listens to the owner.</h2>
+  <ul>
+    <li>Khata and billing apps (Khatabook, OkCredit, Vyapar, myBillBook) have no voice entry for the owner.</li>
+    <li>Payment speakers talk to the owner ("₹40 received") but cannot record a sale or a khata. Paytm alone has 1.57 crore paying device merchants at ₹49 to ₹150 a month, which shows owners pay for the counter.</li>
+    <li>The few voice billing tools work in Hindi only, inside their own app, and stop at the bill.</li>
+    <li>Ganana closes the loop: any language mix in, bill or khata, payment noticed by itself, the customer told on WhatsApp, company accounts settled at month end.</li>
+  </ul>
+</section>
+
+<section class="s">
+  <div class="k">Launch plan</div>
+  <h2>One food court at a time</h2>
+  <div class="cols">
+    <ul>
+      <li><b>Weeks 1 to 4:</b> 20 stalls in one Bengaluru tech-park food court and one in Hyderabad. We set up the menu by voice in 10 minutes per stall.</li>
+      <li><b>Spread inside the court:</b> stall owners copy the neighbour whose month end has no fights.</li>
+      <li><b>Built-in reach:</b> every WhatsApp line and statement a customer or company receives carries the shop's name and "sent with Ganana".</li>
+    </ul>
+    <ul>
+      <li><b>Then:</b> food court operators and canteen contractors, who run dozens of counters each; tea stalls and tiffin services through UPI and payment-speaker resellers.</li>
+      <li><b>Price:</b> about ₹99 a month for the owner, in line with what shops already pay to rent a payment speaker. One forgotten tab a week costs more than that.</li>
+      <li><b>Finale build:</b> menu from a photo, GST bill, stock, pickup token numbers, staff accounts.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="s" style="justify-content:center">
+  <div class="k">Ganana</div>
+  <h1>Speak the order.<br><span class="m">The count is done.</span></h1>
+  <p>Team: Sai Ganesh and Krishna Challa (KC). We have shipped a voice engine for Indian languages before; Ganana is new, built for this round.</p>
+  <p class="say">github.com/saiganeshcurious/ganana</p>
+</section>
+
+</body>
+</html>
