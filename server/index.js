@@ -1,4 +1,4 @@
-// Ganana server: one process, plain Node. Serves the web screens and the API.
+// Tula server: one process, plain Node. Serves the web screens and the API.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
@@ -14,7 +14,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const WEB = join(ROOT, 'web');
 const PORT = Number(process.env.PORT || 3000);
 const DEMO = (process.env.DEMO_MODE ?? 'true') !== 'false';
-const db = openDb(process.env.DB_FILE || join(ROOT, 'data', 'ganana.db'));
+const db = openDb(process.env.DB_FILE || join(ROOT, 'data', 'tula.db'));
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
 
@@ -190,7 +190,7 @@ async function payPage(res, token) {
 <body class="pay"><main class="paycard"><p class="label">${esc(shop.name)}</p><h1>₹${inr(link.amount)}</h1>
 <p>Khata balance for ${esc(acct.name)}</p><div class="qr">${qr}</div><p class="small">Scan with any UPI app</p>
 <a class="pop sun" href="${esc(upi)}">Open UPI app</a>
-<p class="small">${link.used_at ? 'Already paid. Thank you.' : 'The shop sees your payment automatically.'}</p><p class="small">Made with Ganana गणना</p></main></body></html>`;
+<p class="small">${link.used_at ? 'Already paid. Thank you.' : 'The shop sees your payment automatically.'}</p><p class="small">Made with Tula तुला</p></main></body></html>`;
   return send(res, 200, html, 'text/html; charset=utf-8');
 }
 
@@ -219,4 +219,4 @@ createServer(async (req, res) => {
     if (!res.headersSent) fail(res, e);
     else res.end();
   }
-}).listen(PORT, () => console.log(`Ganana on http://localhost:${PORT}  voice key: ${hasKey() ? 'set' : 'not set'}  demo: ${DEMO}`));
+}).listen(PORT, () => console.log(`Tula on http://localhost:${PORT}  voice key: ${hasKey() ? 'set' : 'not set'}  demo: ${DEMO}`));

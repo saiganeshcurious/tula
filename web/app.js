@@ -1,4 +1,4 @@
-// Ganana owner app. Plain JS, no build step. Works on a Rs 10,000 Android in Chrome.
+// Tula owner app. Plain JS, no build step. Works on a Rs 10,000 Android in Chrome.
 import { drawPoster, posterFile } from './poster.js';
 
 const $ = (s) => document.querySelector(s);
@@ -33,7 +33,6 @@ async function refresh() {
   const owner = S.shop.name.replace(/[’']s .*$/, '');
   const hr = new Date().getHours();
   $('#hello').textContent = `${hr < 12 ? 'Good morning' : hr < 17 ? 'Namaste' : 'Good evening'}, ${owner}`;
-  $('#modeChip').textContent = S.demo ? 'demo shop' : S.shop.name;
   $('#keyBanner').hidden = S.voice;
   if (!S.voice) { $('#typeForm').hidden = false; $('#showType').hidden = true; }
   countTo($('#sCollected'), S.summary.collected);
@@ -127,8 +126,14 @@ mic.addEventListener('pointerdown', (e) => { e.preventDefault(); downAt = Date.n
 mic.addEventListener('pointerup', () => { if (recording && Date.now() - downAt > 350) stopRec(); }); // hold to talk; a quick tap toggles
 mic.addEventListener('pointerleave', () => { if (recording && Date.now() - downAt > 350) stopRec(); });
 mic.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); recording ? stopRec() : startRec(); } });
-function setHint(a, b) { $('#sayHint').innerHTML = `${esc(a)}<small>${esc(b)}</small>`; }
-const resetMic = () => { mic.classList.remove('busy'); setHint('Tap and speak', '“Sai, one burrito, khata”'); };
+function setHint(a, b) { $('#sayHint').textContent = a; $('#example').textContent = b || ''; hintBusy = !!b && a !== 'Tap and say the order'; }
+let hintBusy = false;
+const resetMic = () => { mic.classList.remove('busy'); hintBusy = false; $('#sayHint').textContent = 'Tap and say the order'; rotate(); };
+// One example at a time, cycling through the three things you can say.
+const EXAMPLES = ['“ek chai, ek samosa”', '“Sai, one burrito, khata”', '“Ravi paid 500”', '“Diwali offer, share”', '“aaj kitna hua?”'];
+let exI = 0;
+function rotate() { if (hintBusy) return; const el = $('#example'); el.style.opacity = 0; setTimeout(() => { el.textContent = EXAMPLES[exI++ % EXAMPLES.length]; el.style.opacity = 1; }, 250); }
+setInterval(rotate, 3200);
 $('#showType').addEventListener('click', () => { $('#typeForm').hidden = !$('#typeForm').hidden; if (!$('#typeForm').hidden) $('#typeIn').focus(); });
 $('#showTries').addEventListener('click', () => { $('#tries').hidden = !$('#tries').hidden; });
 
@@ -136,14 +141,14 @@ async function sendAudio(blob) {
   mic.classList.add('busy'); setHint('Counting…', 'One second');
   try {
     const out = await api('/api/voice', { method: 'POST', body: blob, headers: { 'content-type': blob.type } });
-    $('#heard').textContent = out.transcript ? `“${out.transcript}”` : '';
+    lastHeard = out.transcript || '';
     show(out.draft);
   } catch (e) { toast(e.code === 'key_not_set' ? 'Voice key not set. Type the order.' : 'Could not reach the server.'); }
   finally { resetMic(); }
 }
 async function sendText(text, target) {
   if (!text.trim()) return;
-  if (!target) $('#heard').textContent = `“${text}”`;
+  if (!target) lastHeard = text;
   try { const out = await post('/api/parse', { text }); show(out.draft, target); }
   catch { toast('Could not reach the server.'); }
 }
@@ -160,12 +165,16 @@ const ICON = {
   khata: ic('<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/>'),
 };
 const card = $('#card');
+let lastHeard = '';
+// The bill sheet's backdrop follows the sheet; tapping it closes the sheet.
+new MutationObserver(() => { $('#cardBg').hidden = card.hidden; if (!card.hidden) addHeard(); }).observe(card, { attributes: true, attributeFilter: ['hidden'], childList: true });
+function addHeard() { if (lastHeard && !card.querySelector('.heardline')) card.insertAdjacentHTML('afterbegin', `<p class="heardline">You said: “${esc(lastHeard)}”</p>`); }
+$('#cardBg').addEventListener('click', () => { if (!openBill) { card.hidden = true; draft = null; } });
 function show(d, target) {
   draft = d; modeChoice = null;
   if (d.kind === 'post') { if (d.say) speak(d.say, d.lang); return showPost(d, target); }
   openBill = null;
   card.hidden = false; card.className = 'card';
-  requestAnimationFrame(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   if (d.say) speak(d.say, d.lang);
 
   if (d.kind === 'unknown') { card.innerHTML = `<p style="margin:0;font-size:19px">${esc(d.say)}</p>`; return; }
@@ -252,7 +261,7 @@ function showOpenBill(e, upi) {
   card.className = 'card';
   card.innerHTML = `<div class="total"><span class="label">Waiting for UPI</span><span class="v num">₹${inr(e.total)}</span></div>
     <div class="qr"><img alt="UPI QR for ₹${inr(e.total)}" src="/api/qr?d=${encodeURIComponent(upi)}" width="196" height="196"></div>
-    <p class="small" style="text-align:center;margin:0">Customer scans with any UPI app. Ganana marks it paid by itself when the payment alert arrives on this phone.</p>
+    <p class="small" style="text-align:center;margin:0">Customer scans with any UPI app. Tula marks it paid by itself when the payment alert arrives on this phone.</p>
     <div class="actions"><button class="pop ghost" data-act="cashpaid">Paid cash</button>${S.demo ? '<button class="pop go" data-act="simulate">Simulate UPI ✓</button>' : '<button class="pop ghost" data-act="done">Hide</button>'}</div>`;
 }
 const msgHtml = (m) => !m ? '' : `<span class="label">WhatsApp to ${esc(m.phone)}</span><div class="msg">${esc(m.text)}</div><a class="pop go" href="${esc(m.wa)}" target="_blank" rel="noopener" data-msg="${m.id}">Send on WhatsApp</a>`;
@@ -261,27 +270,27 @@ const showMessage = (m) => openSheet(`<h2 class="disp" style="margin:0;font-size
 // ---------------- posts: offers and festival wishes ----------------
 let lastPost = null;
 async function showPost(d, target) {
-  const box = target === 'posts' ? $('#postOut') : card;
+  const box = target === 'posts' || !$('#tab-posts').hidden ? $('#postOut') : card;
   if (box === card) { card.hidden = false; card.className = 'card'; } else box.hidden = false;
   box.innerHTML = `<canvas class="poster" id="posterCanvas" aria-label="${esc(d.post.headline)}"></canvas>
     <div class="actions" style="grid-template-columns:1fr 1fr"><button class="pop ghost" data-post="regulars">Send to regulars</button><button class="pop go" data-post="share">Share</button></div>
     <p class="small" style="margin:0">Share opens WhatsApp with the poster, for Status or any chat.</p>`;
   lastPost = d.post;
   await drawPoster(box.querySelector('canvas'), d.post, SITE.replace(/^https?:\/\//, ''));
-  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (box !== card) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-post]'); if (!b || !lastPost) return;
   const canvas = b.closest('.card, .postwrap').querySelector('canvas');
   if (b.dataset.post === 'share') {
     const file = await posterFile(canvas);
-    const text = `${lastPost.share}\n\nMade with Ganana: ${SITE}`;
+    const text = `${lastPost.share}\n\nMade with Tula: ${SITE}`;
     if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text }); } catch { return; } }
-    else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = 'ganana-post.png'; a.click(); window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank'); }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = 'tula-post.png'; a.click(); window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank'); }
     const r = await post('/api/posts/shared', { headline: lastPost.headline, channel: 'share' }); $('#sharesN').textContent = r.shares; toast('Shared');
   }
   if (b.dataset.post === 'regulars') {
-    const text = `${lastPost.share}\n\nMade with Ganana: ${SITE}`;
+    const text = `${lastPost.share}\n\nMade with Tula: ${SITE}`;
     openSheet(`<h2 class="disp" style="margin:0;font-size:22px">Send to regulars</h2><p class="small" style="margin:0">One tap each. Opens WhatsApp with the message ready.</p>
       <div class="list">${S.khata.map((a) => `<div class="row" style="cursor:default"><b>${esc(a.name)}</b><a class="pop go sm" target="_blank" rel="noopener" data-sent href="https://wa.me/${a.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}">Send</a></div>`).join('')}</div>
       <button class="pop ghost" data-close>Close</button>`);
@@ -333,15 +342,20 @@ $('#itemForm').addEventListener('submit', async (e) => {
   await post('/api/items', { name, price }); $('#itemName').value = ''; $('#itemPrice').value = ''; refresh();
 });
 $('#invite').addEventListener('click', () => {
-  const text = `I run my counter by voice now. I just say the order and Ganana does the bill, the khata and the WhatsApp. Any language. Try it: ${SITE}`;
+  const text = `I run my counter by voice now. I just say the order and Tula does the bill, the khata and the WhatsApp. Any language. Try it: ${SITE}`;
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
 });
 
-document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('nav.tabs button').forEach((x) => x.removeAttribute('aria-current'));
-  b.setAttribute('aria-current', 'page');
-  for (const t of ['counter', 'khata', 'posts', 'more']) $(`#tab-${t}`).hidden = t !== b.dataset.tab;
-  window.scrollTo(0, 0);
-}));
+// Pages open over the home screen and close with the back button.
+document.addEventListener('click', (e) => {
+  const o = e.target.closest('[data-open]');
+  if (o) { for (const t of ['khata', 'posts', 'more']) $(`#tab-${t}`).hidden = t !== o.dataset.open; }
+  if (e.target.closest('[data-close-page]')) for (const t of ['khata', 'posts', 'more']) $(`#tab-${t}`).hidden = true;
+});
+// First open: the three things you can say.
+const seenIntro = (() => { try { return localStorage.getItem('tula-intro') === '1'; } catch { return false; } })();
+if (!seenIntro && !location.search.includes('nointro')) $('#intro').hidden = false;
+$('#introGo').addEventListener('click', () => { $('#intro').hidden = true; try { localStorage.setItem('tula-intro', '1'); } catch {} });
+$('#replayIntro').addEventListener('click', () => { $('#intro').hidden = false; });
 
 refresh();

@@ -1,5 +1,5 @@
 services:
-  ganana:
+  tula:
     build: .
     ports:
       - "3000:3000"
@@ -9,9 +9,9 @@ services:
       SARVAM_API_KEY: "${SARVAM_API_KEY:-}"
       DEMO_MODE: "${DEMO_MODE:-true}"
       PUBLIC_URL: "${PUBLIC_URL:-}"
-      DB_FILE: /data/ganana.db
+      DB_FILE: /data/tula.db
     volumes:
-      - ganana-data:/data
+      - tula-data:/data
     restart: unless-stopped
 volumes:
-  ganana-data:
+  tula-data:

@@ -1,5 +1,5 @@
 // Posters for offers, new arrivals and festival wishes. Drawn on a canvas, 1080 x 1350 (WhatsApp Status
-// and feed friendly). Every poster carries the shop's name, its WhatsApp number and "Made with Ganana".
+// and feed friendly). Every poster carries the shop's name, its WhatsApp number and "Made with Tula".
 
 const W = 1080, H = 1350;
 const THEMES = {
@@ -122,12 +122,12 @@ export async function drawPoster(canvas, p, url) {
 
   // Footer: the loop.
   ctx.fillStyle = t.ink; ctx.globalAlpha = .75; font(ctx, 24, 600, 'normal', 'Inter');
-  ctx.fillText(`Made with Ganana गणना  ·  ${url}`, 72, H - 92);
+  ctx.fillText(`Made with Tula तुला  ·  ${url}`, 72, H - 92);
   ctx.globalAlpha = 1;
   return canvas;
 }
 
 export async function posterFile(canvas) {
   const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
-  return new File([blob], 'ganana-post.png', { type: 'image/png' });
+  return new File([blob], 'tula-post.png', { type: 'image/png' });
 }

@@ -1,14 +1,16 @@
-# Ganana (गणना)
+# Tula (तुला)
 
-**Speak the order. The count is done.**
+**Say the order. Tula counts.**
 
-Ganana is a voice-first counter and khata for India's small sellers: food court stalls, tea stalls, tiffin services, canteens, milk rounds and kiranas. The owner says the order the way they already say it out loud, in any Indian language or a mix with English. Ganana works out the bill, takes payment or puts it on the customer's khata, reads it back aloud, and keeps every regular's account.
+Tula is Sanskrit for the shopkeeper's weighing scale, the root of balance (hisaab barabar). Every Indian language knows it: tula, thulam, tulā.
+
+Tula is a voice-first counter and khata for India's small sellers: food court stalls, tea stalls, tiffin services, canteens, milk rounds and kiranas. The owner says the order the way they already say it out loud, in any Indian language or a mix with English. Tula works out the bill, takes payment or puts it on the customer's khata, reads it back aloud, and keeps every regular's account.
 
 Built for the Scaler × Wispr Flow "India Runs on Voice" hackathon, theme: Livelihoods and small business.
 
 ## What it does
 
-| The owner says | Ganana does |
+| The owner says | Tula does |
 |---|---|
 | "ek chicken biryani, ek coke" | Bill ₹210 from the menu, read back aloud, UPI QR on screen. Marked paid when the money arrives. |
 | "Sai, oka habanero burrito, khata" | Adds ₹180 to Sai's khata, reads back the new total, gets a WhatsApp line ready for Sai with a pay link. |
@@ -43,7 +45,7 @@ Without Docker: Node 22.13+, `npm install`, `npm start`.
 ## How it works
 
 ```
-Phone browser (PWA)                      Ganana server (Node 22, SQLite)
+Phone browser (PWA)                      Tula server (Node 22, SQLite)
 hold mic, record  ── audio ──▶  speech to text   Sarvam Saaras v4 (codemix, auto language)
 confirm card      ◀─ draft ──   understanding    sarvam-105b returns structure only (JSON)
 plays read-back                 rules            menu prices, totals, khata, company ledgers (plain code)

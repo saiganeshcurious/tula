@@ -1,4 +1,4 @@
-// What Ganana says back, in the owner's language. Fixed phrases with numbers filled in by code,
+// What Tula says back, in the owner's language. Fixed phrases with numbers filled in by code,
 // so the spoken total is always the computed total.
 
 export const inr = (n) => Math.round(Number(n) || 0).toLocaleString('en-IN');

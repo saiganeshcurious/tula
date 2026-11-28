@@ -1,4 +1,4 @@
-/* Ganana design: a sibling of Vani. Light and warm, like a shop in the morning sun.
+/* Tula design: a sibling of Vani. Light and warm, like a shop in the morning sun.
    Cream ground, white rounded cards, one round saffron mic, green for money in.
    One action per screen, icons with short words, big numbers. Inter throughout. */
 :root {
@@ -175,3 +175,54 @@ table.t th, table.t td { text-align: left; padding: 9px 8px; border-bottom: 1px 
 table.t th { font-size: 12px; color: var(--ink-3); font-weight: 700; }
 .ok { color: var(--green); font-weight: 800; } .bad { color: var(--red); font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+/* =========== Tula: one screen, one mic =========== */
+.home { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; max-width: 480px; margin: 0 auto; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); }
+.bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 0 0; gap: 8px; }
+.mark b { font-size: 26px; }
+.quick { display: flex; gap: 6px; }
+.qbtn { background: var(--card); border: 0; border-radius: 16px; box-shadow: var(--shadow); padding: 8px 10px 6px; display: grid; justify-items: center; gap: 2px; font-size: 11.5px; font-weight: 700; color: var(--ink-2); cursor: pointer; min-width: 58px; }
+.qbtn svg { width: 22px; height: 22px; color: var(--saffron); }
+.qbtn:active { transform: scale(.96); }
+.center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; position: relative; }
+.center::before { content: ""; position: absolute; left: -16px; right: -16px; top: 50%; height: 2px; margin-top: -40px; background: linear-gradient(90deg, transparent, rgba(242,107,33,.3) 20%, rgba(242,107,33,.3) 80%, transparent); }
+.hello { margin: 0 0 18px; font-size: 26px; font-weight: 800; letter-spacing: -.02em; text-align: center; }
+.mic { width: 210px; height: 210px; }
+.say-hint { margin: 18px 0 0; font-size: 20px; font-weight: 800; }
+.example { margin: 0; font-size: 16px; color: var(--ink-3); min-height: 24px; transition: opacity .3s; }
+.heard { min-height: 0; }
+.foot { display: grid; gap: 10px; justify-items: center; }
+.today { display: flex; gap: 6px; align-items: baseline; background: var(--card); border-radius: 999px; box-shadow: var(--shadow); padding: 10px 16px; font-size: 14px; color: var(--ink-3); font-weight: 600; }
+.today b { font-size: 17px; color: var(--green); font-weight: 800; }
+.today b.due { color: var(--due); }
+.today .dot { color: var(--line); }
+.foot .type { max-width: 448px; }
+.foot .banner { margin: 0; text-align: center; }
+
+/* the bill: a sheet that rises over the mic */
+#card { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(480px, 100%); max-height: 90dvh; overflow: auto; z-index: 15;
+  border-radius: 28px 28px 0 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); animation: up .25s ease-out; }
+#card::after { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: var(--line); }
+@keyframes up { from { transform: translate(-50%, 40px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+#cardBg { z-index: 14; }
+#card .heardline { font-size: 14px; color: var(--ink-3); font-style: italic; margin: 0; }
+
+/* pages: Khata, Offers, Shop */
+.page { position: fixed; inset: 0; z-index: 12; background: var(--bg); overflow: auto; padding: 0 max(16px, calc((100% - 448px) / 2)) calc(40px + env(safe-area-inset-bottom)); animation: slide .2s ease-out; }
+@keyframes slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.pagebar { display: flex; align-items: center; gap: 10px; padding: 16px 0 4px; position: sticky; top: 0; background: var(--bg); z-index: 1; }
+.pagebar h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.back { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--card); box-shadow: var(--shadow); font-size: 20px; cursor: pointer; }
+.lead { color: var(--ink-2); margin: 4px 0 14px; }
+.page .pop.sun { width: 100%; }
+
+/* first open */
+.intro { position: fixed; inset: 0; z-index: 40; background: linear-gradient(180deg, #FFF1DF, var(--bg)); display: grid; place-items: center; padding: 24px 16px; overflow: auto; }
+.intro-in { max-width: 420px; width: 100%; display: grid; gap: 18px; }
+.intro h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.03em; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.steps li { background: var(--card); border-radius: 20px; box-shadow: var(--shadow); padding: 14px; display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
+.steps .n { width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFB25C, var(--saffron)); color: #fff; font-weight: 800; display: grid; place-items: center; }
+.steps b { font-size: 17px; }
+.steps p { margin: 2px 0 0; color: var(--ink-2); font-size: 15px; }
+.intro .pop { width: 100%; }
