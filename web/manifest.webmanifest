@@ -1,1 +1,1 @@
-{ "name": "Tula", "short_name": "Tula", "start_url": "/", "display": "standalone", "background_color": "#FBF6EE", "theme_color": "#FFF1DF", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+{ "name": "Tula", "short_name": "Tula", "start_url": "/", "display": "standalone", "background_color": "#F6F8FB", "theme_color": "#DCEBFF", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

@@ -3,7 +3,7 @@
 
 const W = 1080, H = 1350;
 const THEMES = {
-  offer: { bg: ['#FF9A3C', '#E8501A'], ink: '#FFFFFF', accent: '#FFF3C4', accentInk: '#7A2A05', tag: 'OFFER' },
+  offer: { bg: ['#4C82FF', '#1F4FD6'], ink: '#FFFFFF', accent: '#FFE27A', accentInk: '#1B2A55', tag: 'OFFER' },
   new: { bg: ['#2FBF71', '#0E7A45'], ink: '#FFFFFF', accent: '#FFF3C4', accentInk: '#0B4A2B', tag: 'NEW' },
   diwali: { bg: '#130A30', ink: '#FFF4D6', accent: '#FFC84A', accentInk: '#2A1A00', tag: 'DIWALI', motif: 'diyas' },
   dasara: { bg: '#3B0A0F', ink: '#FFEEDC', accent: '#F6B43C', accentInk: '#2A1400', tag: 'DASARA', motif: 'arches' },
