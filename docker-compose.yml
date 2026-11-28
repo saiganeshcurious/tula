@@ -1,0 +1,17 @@
+services:
+  ganana:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      # Optional. Without it the app starts with demo data and typed orders; speaking shows "key not set".
+      SARVAM_API_KEY: "${SARVAM_API_KEY:-}"
+      DEMO_MODE: "${DEMO_MODE:-true}"
+      PUBLIC_URL: "${PUBLIC_URL:-}"
+      DB_FILE: /data/ganana.db
+    volumes:
+      - ganana-data:/data
+    restart: unless-stopped
+volumes:
+  ganana-data:

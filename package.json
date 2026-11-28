@@ -1,0 +1,15 @@
+{
+  "name": "ganana",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Speak the order, the count is done. A voice-first counter and khata for India.",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4"
+  }
+}
