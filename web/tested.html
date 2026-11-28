@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ganana · tested</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..900&family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@500&family=Tiro+Devanagari+Hindi&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div class="app" style="max-width:820px">
-  <header class="top"><div class="brand"><b>गणना</b><span>Tested</span></div><a href="/" class="chip">back to counter</a></header>
+  <header class="top"><div class="mark"><b>गणना</b><span>Tested</span></div><a href="/" class="tag">back to counter</a></header>
   <section class="section" id="out"><p class="small">Loading results…</p></section>
 </div>
 <script type="module">
@@ -22,12 +22,12 @@ if (r.ready === false) {
 } else {
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   out.innerHTML = `
-    <h2>${r.exact} of ${r.total} spoken orders came out exactly right</h2>
+    <h2 class="disp" style="font-size:28px">${r.exact} of ${r.total} spoken orders came out exactly right</h2>
     <p class="small">${esc(r.note)}</p>
     <div class="stats">
-      <div class="stat in"><div class="eyebrow">Exact</div><div class="v num">${pct(r.exact, r.total)}%</div></div>
-      <div class="stat in"><div class="eyebrow">Amount right</div><div class="v num">${pct(r.amount_ok, r.total)}%</div></div>
-      <div class="stat"><div class="eyebrow">Median time</div><div class="v num">${(r.median_ms / 1000).toFixed(2)}s</div></div>
+      <div class="stat in"><span class="label">Exact</span><span class="v num">${pct(r.exact, r.total)}%</span></div>
+      <div class="stat in"><span class="label">Amount right</span><span class="v num">${pct(r.amount_ok, r.total)}%</span></div>
+      <div class="stat"><span class="label">Median time</span><span class="v num">${(r.median_ms / 1000).toFixed(2)}s</span></div>
     </div>
     <p class="small">Languages: ${esc(r.languages.join(', '))}. Run on ${esc(new Date(r.ran_at).toLocaleString('en-IN'))}.</p>
     <div style="overflow-x:auto"><table class="t"><thead><tr><th>Said</th><th>Heard</th><th>Expected</th><th>Got</th><th></th></tr></thead><tbody>

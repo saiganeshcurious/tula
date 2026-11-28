@@ -16,9 +16,18 @@ function systemPrompt(menu, people) {
 The line can be in any Indian language or a mix with English (Hinglish, Tenglish, Kanglish, Tanglish and so on), in any script.
 
 Return exactly this JSON shape:
-{"intent":"sale|payment|question|undo|unknown","customer":null,"company":null,"items":[{"name":"","qty":1}],"mode":null,"cash_given":null,"amount":null,"method":null,"question":null,"lang":"en"}
+{"intent":"sale|payment|question|undo|post|unknown","customer":null,"company":null,"items":[{"name":"","qty":1}],"mode":null,"cash_given":null,"amount":null,"method":null,"question":null,"post":null,"lang":"en"}
 
 Rules:
+- intent "post": the owner wants to tell customers about an offer, a new arrival or a festival greeting and share it (e.g. "Dodla Dairy offer, 15 percent off on selected products, share with everyone", "ROK milk launched", "Rakhi available from 50 rupees", "Diwali crackers available", "Happy Dasara wish to all customers"). Then fill "post":
+  {"type":"offer|new|greeting","occasion":null,"brand":null,"product":null,"discount_pct":null,"price_from":null,"headline":"","line":""}
+  occasion is one of diwali, dasara, rakhi, holi, eid, christmas, newyear, sankranti, pongal, ugadi, onam, ganesh, or null.
+  headline and line are what CUSTOMERS will read on the poster, written by the shop. They must never repeat the owner's instruction (no "share", "send", "everyone", "andariki", "sabko", "wish to all customers"). headline: at most 6 words. line: at most 14 words, warm, inviting. Write both in the language and script the owner spoke; brand and product names stay in English letters. Use a number only if the owner said it. Never invent a discount or price.
+  Examples:
+  "Dodla Dairy offer, 15 percent off on selected products, share with everyone" -> {"type":"offer","brand":"Dodla Dairy","product":"selected products","discount_pct":15,"headline":"Dodla Dairy: 15% off","line":"15% off on selected Dodla Dairy products. Come by today!"}
+  "Dodla dairy lo 15 percent off, andariki share cheyyi" -> {"type":"offer","brand":"Dodla Dairy","discount_pct":15,"headline":"Dodla Dairy పై 15% తగ్గింపు","line":"ఎంపిక చేసిన Dodla Dairy ఉత్పత్తులపై 15% తగ్గింపు. ఈరోజే రండి!"}
+  "ROK milk launched, share" -> {"type":"new","brand":"ROK","product":"milk","headline":"ROK milk is here","line":"Fresh ROK milk now at our shop. Try it today!"}
+  "sabko Diwali ki shubhkamnayein bhejo" -> {"type":"greeting","occasion":"diwali","headline":"दिवाली की शुभकामनाएं","line":"आपको और आपके परिवार को रोशनी भरी दिवाली की शुभकामनाएं।"}
 - intent "sale": items were ordered. "payment": a customer paid back money they owed (e.g. "Ravi paid 500", "Ravi ne 500 diye", "Ravi 500 ichadu", "Ravi 500 kottaru"). "question": the owner asks about money. "undo": cancel or undo the last entry. Otherwise "unknown".
 - customer: the person's name if one is said, exactly as said, in English letters (e.g. "Sai", "Ravi", "Lakshmi"). Else null.
 - company: a company or office name if said (e.g. "Scaler", "Swiggy"). Else null.
@@ -51,7 +60,7 @@ export async function understand(line, ctx) {
 
 function clean(d) {
   const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-  const intent = ['sale', 'payment', 'question', 'undo'].includes(d.intent) ? d.intent : 'unknown';
+  const intent = ['sale', 'payment', 'question', 'undo', 'post'].includes(d.intent) ? d.intent : 'unknown';
   return {
     intent,
     customer: d.customer ? String(d.customer).trim() : null,
@@ -62,7 +71,42 @@ function clean(d) {
     amount: num(d.amount),
     method: ['upi', 'cash'].includes(d.method) ? d.method : null,
     question: QUESTIONS.includes(d.question) ? d.question : null,
+    post: d.intent === 'post' && d.post ? cleanPost(d.post) : null,
     lang: typeof d.lang === 'string' && /^[a-z]{2}$/.test(d.lang) ? d.lang : 'en',
+  };
+}
+
+export const OCCASIONS = ['diwali', 'dasara', 'rakhi', 'holi', 'eid', 'christmas', 'newyear', 'sankranti', 'pongal', 'ugadi', 'onam', 'ganesh'];
+function cleanPost(p) {
+  const n = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+  const str = (v, max) => (v ? String(v).trim().slice(0, max) : null);
+  return {
+    type: ['offer', 'new', 'greeting'].includes(p.type) ? p.type : 'offer',
+    occasion: OCCASIONS.includes(p.occasion) ? p.occasion : null,
+    brand: str(p.brand, 40), product: str(p.product, 60),
+    discount_pct: n(p.discount_pct), price_from: n(p.price_from),
+    headline: str(p.headline, 60), line: str(p.line, 140),
+  };
+}
+
+// Typed posts without a model: "Dodla Dairy offer 15% off, share", "Happy Diwali wish", "Rakhi from 50 rupees".
+const OCC_WORDS = { diwali: ['diwali', 'deepavali', 'patakha', 'pataka', 'crackers', 'dipawali'], dasara: ['dasara', 'dussehra', 'dasera', 'vijayadashami'], rakhi: ['rakhi', 'raksha bandhan', 'rakshabandhan'], holi: ['holi'], eid: ['eid'], christmas: ['christmas', 'xmas'], newyear: ['new year'], sankranti: ['sankranti', 'sankranthi'], pongal: ['pongal'], ugadi: ['ugadi'], onam: ['onam'], ganesh: ['ganesh', 'vinayaka', 'chaturthi'] };
+export function rulePost(line) {
+  const t = norm(line);
+  const occasion = Object.keys(OCC_WORDS).find((k) => OCC_WORDS[k].some((w) => t.includes(w))) || null;
+  const isShare = /\b(share|offer|off|discount|launch|launched|new|arrived|available|wish|wishes|happy|greet|sale)\b/.test(t) || /%/.test(line);
+  if (!isShare && !occasion) return null;
+  const pct = line.match(/(\d{1,2})\s*(%|percent|per cent|pc)/i);
+  const from = line.match(/(?:from|starting|se shuru|nunchi)\s*(?:rs\.?|₹)?\s*(\d+)|(?:rs\.?|₹)\s*(\d+)/i);
+  const greeting = /\b(happy|wish|wishes|greet)\b/.test(t) && !pct;
+  const launched = /\b(launch|launched|new|arrived)\b/.test(t);
+  const subject = line.replace(/\b(share|with everyone|to everyone|to all|all customers|customers|offer|launched|launch|available|please|wish|wishes)\b/gi, ' ')
+    .replace(/(\d{1,2})\s*(%|percent|per cent|pc)\s*(off)?/gi, ' ').replace(/[,.!]/g, ' ').replace(/\s+/g, ' ').trim();
+  return {
+    type: greeting ? 'greeting' : launched ? 'new' : 'offer', occasion,
+    brand: null, product: subject.slice(0, 60) || null,
+    discount_pct: pct ? Number(pct[1]) : null, price_from: from ? Number(from[1] || from[2]) : null,
+    headline: null, line: null,
   };
 }
 
@@ -87,6 +131,10 @@ export function ruleParse(line, ctx) {
   const base = { customer: null, company: null, items: [], mode: null, cash_given: null, amount: null, method: null, question: null, lang };
 
   if (/^(undo|cancel|galat|wrong|hatao|tees?eyi)\b/.test(t)) return { ...base, intent: 'undo' };
+  if (/\b(share|offer|discount|launched|wish|happy)\b|%/.test(t + (line.includes('%') ? ' %' : ''))) {
+    const post = rulePost(line);
+    if (post) return { ...base, intent: 'post', post };
+  }
 
   if (/(kitna|how much|entha|eshtu|evvalavu).*(collection|hua|today|aaj|ivala|ivattu|indru)|(collection|aaj ka total|today.?s total)/.test(t)) return { ...base, intent: 'question', question: 'collection_today' };
   if (/(who owes|sabse zyada|most due|top due|ekkuva baaki)/.test(t)) return { ...base, intent: 'question', question: 'top_debtors' };

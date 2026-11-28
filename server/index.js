@@ -41,7 +41,9 @@ function state() {
     summary: E.summary(db), recent, open,
     khata: E.khataList(db), companies: E.companyList(db),
     items: ctx.items, contacts: ctx.contacts,
-    messages: db.prepare('SELECT * FROM messages ORDER BY id DESC LIMIT 10').all(),
+    messages: db.prepare("SELECT * FROM messages WHERE kind != 'post' ORDER BY id DESC LIMIT 10").all(),
+    posts_shared: db.prepare("SELECT COUNT(*) AS n FROM messages WHERE kind = 'post'").get().n,
+    voice_today: db.prepare("SELECT COUNT(*) AS n FROM entries WHERE said != '' AND ts >= ?").get(new Date(new Date().setHours(0, 0, 0, 0)).toISOString()).n,
   };
 }
 
@@ -139,6 +141,12 @@ async function api(req, res, path) {
     for (const a of E.khataList(db)) if (a.balance > 0 && !a.company_id) out.push({ kind: 'person', id: a.id, ...E.statement(db, 'person', a.id, baseUrl(req)) });
     return send(res, 200, { count: out.length, total: out.reduce((s, x) => s + x.total, 0), statements: out });
   }
+  if (path === '/api/posts/shared' && m === 'POST') {
+    // The owner shared a post: count it (shares are the growth loop's first number).
+    const { headline, channel } = await jsonBody(req);
+    db.prepare("INSERT INTO messages (ts, kind, text, status) VALUES (?, 'post', ?, ?)").run(new Date().toISOString(), String(headline || '').slice(0, 120), channel === 'status' ? 'status' : 'shared');
+    return send(res, 200, { shares: db.prepare("SELECT COUNT(*) AS n FROM messages WHERE kind = 'post'").get().n });
+  }
   if ((mm = path.match(/^\/api\/messages\/(\d+)\/sent$/)) && m === 'POST') { db.prepare("UPDATE messages SET status='opened_for_owner' WHERE id=?").run(Number(mm[1])); return send(res, 200, { ok: true }); }
 
   if (path === '/api/items' && m === 'GET') return send(res, 200, E.context(db).items);
@@ -178,11 +186,11 @@ async function payPage(res, token) {
   const qr = await QRCode.toString(upi, { type: 'svg', margin: 1 });
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pay ${esc(shop.name)}</title><link rel="stylesheet" href="/style.css"></head>
-<body class="pay"><main class="paycard"><p class="eyebrow">${esc(shop.name)}</p><h1>₹${inr(link.amount)}</h1>
+<title>Pay ${esc(shop.name)}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..900&family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap"><link rel="stylesheet" href="/style.css"></head>
+<body class="pay"><main class="paycard"><p class="label">${esc(shop.name)}</p><h1>₹${inr(link.amount)}</h1>
 <p>Khata balance for ${esc(acct.name)}</p><div class="qr">${qr}</div><p class="small">Scan with any UPI app</p>
-<a class="btn primary" href="${esc(upi)}">Open UPI app</a>
-<p class="small">${link.used_at ? 'Already paid. Thank you.' : 'The shop sees your payment automatically.'}</p></main></body></html>`;
+<a class="pop sun" href="${esc(upi)}">Open UPI app</a>
+<p class="small">${link.used_at ? 'Already paid. Thank you.' : 'The shop sees your payment automatically.'}</p><p class="small">Made with गणना Ganana</p></main></body></html>`;
   return send(res, 200, html, 'text/html; charset=utf-8');
 }
 

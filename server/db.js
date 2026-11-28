@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS shop (
   name TEXT NOT NULL,
   upi_id TEXT NOT NULL,
   upi_name TEXT NOT NULL,
+  phone TEXT,
   lang TEXT NOT NULL DEFAULT 'en'
 );
 CREATE TABLE IF NOT EXISTS items (

@@ -97,3 +97,15 @@ test('matching handles spelling variants and first names', () => {
   assert.equal(matchItem(items, 'chaya').item.name, 'chai');
   assert.equal(matchItem(items, 'pizza'), null);
 });
+
+test('posts: offers and festival wishes become a shareable poster, never quoting the instruction', () => {
+  const db = fresh();
+  const offer = draft(db, 'Dodla Dairy offer 15% off, share with everyone');
+  assert.equal(offer.kind, 'post'); assert.equal(offer.post.discount_pct, 15);
+  assert.doesNotMatch(offer.post.line + offer.post.headline, /share with everyone/i);
+  assert.match(offer.post.share, /Order on WhatsApp/);
+  const wish = draft(db, 'Happy Diwali wish to all customers');
+  assert.equal(wish.post.type, 'greeting'); assert.equal(wish.post.occasion, 'diwali'); assert.equal(wish.post.headline, 'Happy Diwali');
+  const rakhi = draft(db, 'Rakhi available from 50 rupees, share');
+  assert.equal(rakhi.post.price_from, 50); assert.equal(rakhi.post.occasion, 'rakhi');
+});

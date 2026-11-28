@@ -1,4 +1,6 @@
 // Ganana owner app. Plain JS, no build step. Works on a Rs 10,000 Android in Chrome.
+import { drawPoster, posterFile } from './poster.js';
+
 const $ = (s) => document.querySelector(s);
 const inr = (n) => Math.round(Number(n) || 0).toLocaleString('en-IN');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -9,267 +11,324 @@ const api = async (path, opts = {}) => {
   return j;
 };
 const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
+const SITE = location.origin;
 
 let S = null;           // server state
-let draft = null;       // the bill being confirmed
-let modeChoice = null;  // owner's mode override
+let draft = null;       // what is being confirmed
+let modeChoice = null;  // owner's payment-mode override
 let openBill = null;    // saved UPI bill waiting for money
+
+// ---------------- numbers that count up ----------------
+function countTo(el, to, prefix = '₹') {
+  const from = Number(el.dataset.v || 0); el.dataset.v = to;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || from === to) { el.textContent = prefix + inr(to); return; }
+  const t0 = performance.now(), d = 520;
+  const step = (t) => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3); el.textContent = prefix + inr(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
 
 // ---------------- state and lists ----------------
 async function refresh() {
   S = await api('/api/state');
   $('#shopName').textContent = S.shop.name;
   $('#modeChip').textContent = S.demo ? 'demo shop' : 'live';
+  $('#modeChip').classList.toggle('sun', !S.demo);
   $('#keyBanner').hidden = S.voice;
-  $('#sCollected').textContent = '₹' + inr(S.summary.collected);
-  $('#sDue').textContent = '₹' + inr(S.summary.khata_due);
+  countTo($('#sCollected'), S.summary.collected);
+  countTo($('#sDue'), S.summary.khata_due);
   $('#sOpen').textContent = S.summary.open_count;
+  $('#streak span').textContent = `${S.voice_today} ${S.voice_today === 1 ? 'order' : 'orders'} spoken today · nothing typed, nothing written`;
+  $('#sharesN').textContent = S.posts_shared;
   renderRecent(); renderKhata(); renderMenu(); renderMessages();
 }
-
+const time = (iso) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 function entryLine(e) {
   const its = (e.items || []).map((i) => `${i.qty} ${i.name}`).join(', ');
-  if (e.kind === 'payment') return { title: `${e.customer} paid`, sub: `${e.paid_via || ''} · ${time(e.ts)}`, amt: `+₹${inr(e.total)}`, cls: 'in' };
+  if (e.kind === 'payment') return { title: `${e.customer} paid back`, sub: `${e.paid_via || ''} · ${time(e.ts)}`, amt: `+₹${inr(e.total)}`, cls: 'in' };
   const who = e.customer ? `${e.customer}${e.company ? ' · ' + e.company : ''}` : 'Walk-in';
   const tag = e.mode === 'khata' ? 'khata' : e.status === 'open' ? 'waiting for UPI' : e.paid_via || e.mode;
   return { title: its || 'Bill', sub: `${who} · ${tag} · ${time(e.ts)}`, amt: `₹${inr(e.total)}`, cls: e.mode === 'khata' ? 'due' : e.status === 'paid' ? 'in' : '' };
 }
-const time = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-
 function renderRecent() {
   $('#recent').innerHTML = S.recent.map((e) => {
     const l = entryLine(e);
     return `<div class="row"><div><b>${esc(l.title)}</b><div class="sub">${esc(l.sub)}</div></div>
-      <div style="display:flex;gap:8px;align-items:center"><span class="amt ${l.cls}">${l.amt}</span>${e.said ? `<button class="undo" data-void="${e.id}" aria-label="Undo this entry">Undo</button>` : ''}</div></div>`;
-  }).join('') || '<p class="small">Nothing yet today. Say the first order.</p>';
+      <div style="display:flex;gap:10px;align-items:center"><span class="amt ${l.cls}">${l.amt}</span>${e.said ? `<button class="undo" data-void="${e.id}" aria-label="Undo this entry">Undo</button>` : ''}</div></div>`;
+  }).join('') || '<p class="small">Nothing yet. Say the first order.</p>';
 }
 function renderKhata() {
-  $('#companies').innerHTML = S.companies.map((c) => `<button class="row" data-stmt="company/${c.id}"><div><b>${esc(c.name)}</b><div class="sub">${c.people.map((p) => esc(p.name.split(' ')[0])).join(', ')}</div></div><span class="amt due">₹${inr(c.balance)}</span></button>`).join('');
-  $('#people').innerHTML = S.khata.map((a) => `<button class="row" data-stmt="person/${a.id}"><div><b>${esc(a.name)}</b><div class="sub">${a.company ? esc(a.company) + ' · ' : ''}${a.last ? 'last ' + new Date(a.last).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''}</div></div><span class="amt ${a.balance > 0 ? 'due' : 'in'}">₹${inr(a.balance)}</span></button>`).join('');
+  $('#companies').innerHTML = S.companies.map((c) => `<button class="row" data-stmt="company/${c.id}"><div><b>${esc(c.name)}</b><div class="sub">${c.people.length} people · ${c.people.map((p) => esc(p.name.split(' ')[0])).join(', ')}</div></div><span class="amt due">₹${inr(c.balance)}</span></button>`).join('');
+  $('#people').innerHTML = S.khata.map((a) => `<button class="row" data-stmt="person/${a.id}"><div><b>${esc(a.name)}</b><div class="sub">${a.company ? esc(a.company) + ' · ' : ''}${a.last ? 'last ' + new Date(a.last).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'new'}</div></div><span class="amt ${a.balance > 0 ? 'due' : 'in'}">₹${inr(a.balance)}</span></button>`).join('');
 }
 function renderMenu() {
-  $('#menu').innerHTML = S.items.map((i) => `<div class="row"><div><b>${esc(i.name)}</b><div class="sub">${esc((i.aliases || []).slice(0, 4).join(', '))}</div></div><span class="amt">₹${inr(i.price)}</span></div>`).join('');
+  $('#menu').innerHTML = S.items.map((i) => `<div class="row"><div><b>${esc(i.name)}</b><div class="sub">${esc((i.aliases || []).slice(0, 4).join(' · '))}</div></div><span class="amt">₹${inr(i.price)}</span></div>`).join('');
 }
 function renderMessages() {
-  $('#messages').innerHTML = S.messages.map((m) => `<div class="row"><div><div class="msg">${esc(m.text)}</div><div class="sub">${esc(m.phone)} · ${m.status === 'queued' ? 'ready to send' : 'opened in WhatsApp'}</div></div></div>`).join('') || '<p class="small">No messages yet.</p>';
+  $('#messages').innerHTML = S.messages.map((m) => `<div class="row" style="cursor:default"><div><div class="msg">${esc(m.text)}</div><div class="sub">${esc(m.phone || '')} · ${m.status === 'queued' ? 'ready to send' : 'opened in WhatsApp'}</div></div></div>`).join('') || '<p class="small">No messages yet.</p>';
 }
 
 // ---------------- speaking back ----------------
 const player = new Audio();
 async function speak(text, lang) {
   if (!text || !S?.voice) return;
-  try {
-    const { audio } = await post('/api/speak', { text, lang });
-    if (audio) { player.src = 'data:audio/wav;base64,' + audio; await player.play(); }
-  } catch { /* the screen already shows the words */ }
+  try { const { audio } = await post('/api/speak', { text, lang }); if (audio) { player.src = 'data:audio/wav;base64,' + audio; await player.play(); } } catch { /* the words are on screen */ }
 }
-function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2400); }
+function flashPaid(amount, label) {
+  const f = document.createElement('div'); f.className = 'flash';
+  f.innerHTML = `<div><svg class="tick" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="square"><path d="M10 25l9 9 19-20"/></svg><div class="big">₹${inr(amount)}</div><div style="font-weight:800;font-size:20px;margin-top:8px">${esc(label)}</div></div>`;
+  document.body.appendChild(f); setTimeout(() => f.remove(), 1700);
+  navigator.vibrate?.(60);
+}
 
-// ---------------- the mic ----------------
-let rec = null, chunks = [], downAt = 0, recording = false;
-const mic = $('#mic');
+// ---------------- the mic, with a live waveform ----------------
+let rec = null, chunks = [], downAt = 0, recording = false, audioCtx = null, raf = 0;
+const mic = $('#mic'), wave = $('#wave');
 function pickMime() {
   for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']) if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
   return '';
 }
+function drawWave(stream) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const src = audioCtx.createMediaStreamSource(stream), an = audioCtx.createAnalyser(); an.fftSize = 256; src.connect(an);
+    const data = new Uint8Array(an.frequencyBinCount), g = wave.getContext('2d');
+    const tick = () => {
+      const w = (wave.width = wave.clientWidth * devicePixelRatio), h = (wave.height = wave.clientHeight * devicePixelRatio);
+      an.getByteFrequencyData(data); g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(43,3,0,.85)';
+      const bars = 36, bw = w / bars;
+      for (let i = 0; i < bars; i++) { const v = data[Math.floor((i / bars) * data.length * 0.7)] / 255; const bh = Math.max(6, v * h * 0.8); g.fillRect(i * bw + bw * 0.2, (h - bh) / 2, bw * 0.6, bh); }
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+  } catch { /* waveform is decoration */ }
+}
 async function startRec() {
   if (recording) return;
-  if (!S?.voice) { $('#hint').textContent = 'Voice key not set here. Type the order below.'; $('#typeIn').focus(); return; }
+  if (!S?.voice) { $('#micCta').textContent = 'Type below'; $('#micSub').textContent = 'Voice key not set on this server'; $('#typeIn').focus(); return; }
   player.pause();
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
     const mime = pickMime();
-    rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-    chunks = [];
+    rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); chunks = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    rec.onstop = () => { stream.getTracks().forEach((t) => t.stop()); sendAudio(new Blob(chunks, { type: rec.mimeType || 'audio/webm' })); };
-    rec.start();
-    recording = true; mic.classList.add('rec'); $('#hint').textContent = 'Listening… let go when done';
-  } catch (e) {
-    $('#hint').textContent = location.protocol === 'https:' || location.hostname === 'localhost' ? 'Microphone blocked. Allow it in the browser, or type below.' : 'Microphone needs https. Type the order below.';
+    rec.onstop = () => { cancelAnimationFrame(raf); stream.getTracks().forEach((t) => t.stop()); sendAudio(new Blob(chunks, { type: rec.mimeType || 'audio/webm' })); };
+    rec.start(); recording = true; mic.classList.add('rec'); $('#micCta').textContent = 'Listening'; $('#micSub').textContent = 'Let go when done';
+    drawWave(stream); navigator.vibrate?.(20);
+  } catch {
+    $('#micCta').textContent = 'Mic blocked'; $('#micSub').textContent = location.protocol === 'https:' || location.hostname === 'localhost' ? 'Allow the microphone, or type below' : 'Needs https. Type below';
   }
 }
 function stopRec() { if (!recording) return; recording = false; mic.classList.remove('rec'); rec?.stop(); }
 mic.addEventListener('pointerdown', (e) => { e.preventDefault(); downAt = Date.now(); if (recording) return stopRec(); startRec(); });
-mic.addEventListener('pointerup', () => { if (recording && Date.now() - downAt > 350) stopRec(); }); // hold-to-talk; a quick tap toggles
+mic.addEventListener('pointerup', () => { if (recording && Date.now() - downAt > 350) stopRec(); }); // hold to talk; a quick tap toggles
 mic.addEventListener('pointerleave', () => { if (recording && Date.now() - downAt > 350) stopRec(); });
 mic.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); recording ? stopRec() : startRec(); } });
+const resetMic = () => { mic.classList.remove('busy'); $('#micCta').textContent = 'Hold to speak'; $('#micSub').textContent = 'Any language. Any mix.'; };
 
 async function sendAudio(blob) {
-  mic.classList.add('busy'); $('#hint').textContent = 'Working…';
+  mic.classList.add('busy'); $('#micCta').textContent = 'Working'; $('#micSub').textContent = 'Counting';
   try {
     const out = await api('/api/voice', { method: 'POST', body: blob, headers: { 'content-type': blob.type } });
     $('#heard').textContent = out.transcript ? `“${out.transcript}”` : '';
-    showDraft(out.draft);
-  } catch (e) {
-    $('#hint').textContent = e.code === 'key_not_set' ? 'Voice key not set. Type the order below.' : 'Could not reach the server. Try again.';
-  } finally { mic.classList.remove('busy'); }
+    show(out.draft);
+  } catch (e) { toast(e.code === 'key_not_set' ? 'Voice key not set. Type the order.' : 'Could not reach the server.'); }
+  finally { resetMic(); }
 }
-
-async function sendText(text) {
+async function sendText(text, target) {
   if (!text.trim()) return;
-  $('#heard').textContent = `“${text}”`; $('#hint').textContent = 'Working…';
-  try { const out = await post('/api/parse', { text }); showDraft(out.draft); }
-  catch (e) { $('#hint').textContent = 'Could not reach the server.'; }
+  if (!target) $('#heard').textContent = `“${text}”`;
+  try { const out = await post('/api/parse', { text }); show(out.draft, target); }
+  catch { toast('Could not reach the server.'); }
 }
 $('#typeForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#typeIn').value; $('#typeIn').value = ''; sendText(v); });
 $('#tries').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) sendText(b.textContent); });
+$('#postTries').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) sendText(b.textContent, 'posts'); });
+$('#festivals').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) sendText(b.dataset.say, 'posts'); });
 
-// ---------------- the bill card ----------------
+// ---------------- the card ----------------
 const card = $('#card');
-function showDraft(d) {
-  draft = d; modeChoice = null; openBill = null;
-  $('#hint').textContent = 'Hold and say the order, in any language';
+function show(d, target) {
+  draft = d; modeChoice = null;
+  if (d.kind === 'post') { if (d.say) speak(d.say, d.lang); return showPost(d, target); }
+  openBill = null;
   card.hidden = false; card.className = 'card';
-  requestAnimationFrame(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  requestAnimationFrame(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   if (d.say) speak(d.say, d.lang);
 
-  if (d.kind === 'unknown') { card.innerHTML = `<p>${esc(d.say)}</p>`; return; }
+  if (d.kind === 'unknown') { card.innerHTML = `<p style="margin:0;font-size:19px">${esc(d.say)}</p>`; return; }
   if (d.kind === 'answer') { card.innerHTML = answerHtml(d); return; }
-  if (d.kind === 'undo') { card.innerHTML = `<p>Remove the last entry?</p><div class="actions"><button class="btn ghost" data-act="cancel">Keep</button><button class="btn primary" data-act="save">Remove</button></div>`; return; }
+  if (d.kind === 'undo') { card.innerHTML = `<p style="margin:0">Remove the last entry?</p><div class="actions"><button class="pop ghost" data-act="cancel">Keep</button><button class="pop sun" data-act="save">Remove</button></div>`; return; }
   if (d.kind === 'payment') {
     card.classList.add('khata');
-    card.innerHTML = d.needs ? needsHtml(d) : `<div class="who"><b>${esc(d.account.name)}</b><span class="chip">paid back · ${esc(d.method)}</span></div>
-      <div class="total"><span class="small">Received</span><span class="v num">₹${inr(d.amount)}</span></div>
-      <p class="small">Khata after this: ₹${inr(d.balance_after)}. ${esc(d.account.name.split(' ')[0])} gets a WhatsApp receipt.</p>
-      <div class="actions"><button class="btn ghost" data-act="cancel">Cancel</button><button class="btn go" data-act="save">Save</button></div>`;
+    card.innerHTML = d.needs ? needsHtml(d) : `<div class="who"><b>${esc(d.account.name)}</b><span class="tag">paid back · ${esc(d.method)}</span></div>
+      <div class="total"><span class="label">Received</span><span class="v num">₹${inr(d.amount)}</span></div>
+      <p class="small" style="margin:0">Khata after this: ₹${inr(d.balance_after)}. ${esc(d.account.name.split(' ')[0])} gets a WhatsApp receipt.</p>
+      <div class="actions"><button class="pop ghost" data-act="cancel">Cancel</button><button class="pop go" data-act="save">Save</button></div>`;
     return;
   }
-  // sale
   const lines = (d.lines || []).map((l) => `<div class="line"><span class="q num">${l.qty}×</span><span>${esc(l.name)}</span><span class="num">₹${inr(l.amount)}</span></div>`).join('');
-  const mode = d.mode;
-  if (mode === 'khata') card.classList.add('khata');
+  if (d.mode === 'khata') card.classList.add('khata');
   card.innerHTML = `
-    ${d.account || d.company ? `<div class="who">${d.account ? `<b>${esc(d.account.name)}</b>` : ''}${d.company ? `<span class="chip warn">${esc(d.company.name)} account</span>` : ''}</div>` : ''}
+    ${d.account || d.company ? `<div class="who">${d.account ? `<b>${esc(d.account.name)}</b>` : ''}${d.company ? `<span class="tag sun">${esc(d.company.name)} account</span>` : ''}</div>` : '<span class="label">Walk-in</span>'}
     <div class="lines">${lines}</div>
-    <div class="total"><span class="small">Total</span><span class="v num">₹${inr(d.total)}</span></div>
-    ${d.change ? `<p><b>Give back ₹${inr(d.change)}</b> (₹${inr(d.cash_given)} given)</p>` : ''}
+    <div class="total"><span class="label">Total</span><span class="v num" id="cardTotal">₹0</span></div>
+    ${d.change ? `<p style="margin:0;font-weight:800;font-size:19px">Give back ₹${inr(d.change)} <span class="small">(₹${inr(d.cash_given)} given)</span></p>` : ''}
     ${d.needs ? needsHtml(d) : `
     <div class="modes" role="group" aria-label="How is it paid">
-      <button data-mode="upi" aria-pressed="${mode === 'upi'}">Pay now UPI</button>
-      <button data-mode="cash" aria-pressed="${mode === 'cash'}">Cash</button>
-      <button data-mode="khata" aria-pressed="${mode === 'khata'}" ${d.account ? '' : 'disabled title="Say the customer name to use khata"'}>Khata</button>
+      <button data-mode="upi" aria-pressed="${d.mode === 'upi'}">UPI now</button>
+      <button data-mode="cash" aria-pressed="${d.mode === 'cash'}">Cash</button>
+      <button data-mode="khata" aria-pressed="${d.mode === 'khata'}" ${d.account ? '' : 'disabled title="Say the customer name to use khata"'}>Khata</button>
     </div>
-    <div class="actions"><button class="btn ghost" data-act="cancel">Cancel</button><button class="btn primary" data-act="save">Save</button></div>`}`;
+    <div class="actions"><button class="pop ghost" data-act="cancel">Cancel</button><button class="pop sun" data-act="save">Save</button></div>`}`;
+  countTo($('#cardTotal'), d.total);
 }
-
 function needsHtml(d) {
   const n = d.needs;
-  if (n.type === 'price') return `<div class="ask"><b>${esc(d.say)}</b><form class="type" data-form="price"><input name="price" inputmode="numeric" placeholder="₹" aria-label="Price"><button class="btn primary">Set price</button></form></div>`;
-  if (n.type === 'which' || n.type === 'which_contact') return `<div class="ask"><b>${esc(d.say)}</b><div class="opts">${n.options.map((o, i) => `<button class="btn" data-choice="${i}">${esc(o.name)}${o.company ? ' · ' + esc(o.company) : ''}</button>`).join('')}</div></div>`;
-  if (n.type === 'new_khata') return `<div class="ask"><b>${esc(d.say)}</b><div class="opts"><button class="btn primary" data-act="start">Start khata for ${esc(n.contact.name)}</button><button class="btn ghost" data-act="paynow">Take payment now</button></div></div>`;
-  if (n.type === 'no_contact') return `<div class="ask"><b>${esc(d.say)}</b><div class="opts"><button class="btn primary" data-act="paynow">Take payment now</button></div></div>`;
+  if (n.type === 'price') return `<div class="ask"><b>${esc(d.say)}</b><form class="type" data-form="price"><input name="price" inputmode="numeric" placeholder="₹" aria-label="Price"><button class="pop sun sm">Set price</button></form></div>`;
+  if (n.type === 'which' || n.type === 'which_contact') return `<div class="ask"><b>${esc(d.say)}</b><div class="opts">${n.options.map((o, i) => `<button class="pop sm" data-choice="${i}">${esc(o.name)}${o.company ? ' · ' + esc(o.company) : ''}</button>`).join('')}</div></div>`;
+  if (n.type === 'new_khata') return `<div class="ask"><b>${esc(d.say)}</b><div class="opts"><button class="pop sun sm" data-act="start">Start khata for ${esc(n.contact.name)}</button><button class="pop ghost sm" data-act="paynow">Take payment now</button></div></div>`;
+  if (n.type === 'no_contact') return `<div class="ask"><b>${esc(d.say)}</b><div class="opts"><button class="pop sun sm" data-act="paynow">Take payment now</button></div></div>`;
   return '';
 }
-
 function answerHtml(d) {
   let extra = '';
-  if (Array.isArray(d.data)) extra = `<div class="list">${d.data.map((a) => `<div class="row"><b>${esc(a.name)}</b><span class="amt due">₹${inr(a.balance)}</span></div>`).join('')}</div>`;
-  else if (d.data?.upi !== undefined) extra = `<div class="stats"><div class="stat in"><div class="eyebrow">UPI</div><div class="v num">₹${inr(d.data.upi)}</div></div><div class="stat in"><div class="eyebrow">Cash</div><div class="v num">₹${inr(d.data.cash)}</div></div><div class="stat due"><div class="eyebrow">Khata</div><div class="v num">₹${inr(d.data.khata)}</div></div></div>`;
-  return `<p style="margin:0;font-size:20px">${esc(d.say)}</p>${extra}`;
+  if (Array.isArray(d.data)) extra = `<div class="list">${d.data.map((a) => `<div class="row" style="cursor:default"><b>${esc(a.name)}</b><span class="amt due">₹${inr(a.balance)}</span></div>`).join('')}</div>`;
+  else if (d.data?.upi !== undefined) extra = `<div class="stats"><div class="stat in"><span class="label">UPI</span><span class="v num">₹${inr(d.data.upi)}</span></div><div class="stat in"><span class="label">Cash</span><span class="v num">₹${inr(d.data.cash)}</span></div><div class="stat due"><span class="label">Khata</span><span class="v num">₹${inr(d.data.khata)}</span></div></div>`;
+  else if (d.data?.balance !== undefined) extra = `<div class="total"><span class="label">${esc(d.data.account.name)} owes</span><span class="v num">₹${inr(d.data.balance)}</span></div>`;
+  return `<p style="margin:0;font-size:19px;font-weight:700">${esc(d.say)}</p>${extra}`;
 }
 
 card.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  const act0 = b.dataset.act;
-  if (act0 === 'simulate' && openBill) { await post('/api/demo/simulate-payment', { entry_id: openBill.id }); return; }
-  if (act0 === 'cashpaid' && openBill) { await post(`/api/entries/${openBill.id}/paid`); return; }
-  if (act0 === 'done') { card.hidden = true; return; }
+  const act = b.dataset.act;
+  if (act === 'simulate' && openBill) return post('/api/demo/simulate-payment', { entry_id: openBill.id });
+  if (act === 'cashpaid' && openBill) return post(`/api/entries/${openBill.id}/paid`);
+  if (act === 'done') { card.hidden = true; return; }
   if (!draft) return;
   if (b.dataset.mode) { modeChoice = b.dataset.mode; card.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', x === b)); card.classList.toggle('khata', modeChoice === 'khata'); return; }
-  if (b.dataset.choice !== undefined) { const o = draft.needs.options[Number(b.dataset.choice)]; return showDraft((await post(`/api/drafts/${draft.id}/answer`, { choice: o })).draft); }
-  const act = b.dataset.act;
+  if (b.dataset.choice !== undefined) return show((await post(`/api/drafts/${draft.id}/answer`, { choice: draft.needs.options[Number(b.dataset.choice)] })).draft);
   if (act === 'cancel') { card.hidden = true; draft = null; return; }
-  if (act === 'start') return showDraft((await post(`/api/drafts/${draft.id}/answer`, { start: true })).draft);
-  if (act === 'paynow') return showDraft((await post(`/api/drafts/${draft.id}/answer`, { pay_now: true })).draft);
+  if (act === 'start') return show((await post(`/api/drafts/${draft.id}/answer`, { start: true })).draft);
+  if (act === 'paynow') return show((await post(`/api/drafts/${draft.id}/answer`, { pay_now: true })).draft);
   if (act === 'save') return saveDraft();
-  if (act === 'simulate') { await post('/api/demo/simulate-payment', { entry_id: openBill.id }); return; }
-  if (act === 'cashpaid') { await post(`/api/entries/${openBill.id}/paid`); return; }
-  if (act === 'done') { card.hidden = true; return; }
 });
 card.addEventListener('submit', async (e) => {
   e.preventDefault();
   const price = Number(new FormData(e.target).get('price'));
-  if (price > 0) showDraft((await post(`/api/drafts/${draft.id}/answer`, { price })).draft);
+  if (price > 0) show((await post(`/api/drafts/${draft.id}/answer`, { price })).draft);
 });
 
 async function saveDraft() {
   try {
     const out = await post('/api/entries', { draft_id: draft.id, mode: modeChoice || undefined });
     const e = out.entry;
-    if (draft.kind === 'undo' || draft.kind === 'payment') { toast(draft.kind === 'undo' ? 'Removed' : `₹${inr(draft.amount)} received`); card.hidden = true; if (out.message) showMessage(out.message); draft = null; return refresh(); }
+    if (draft.kind === 'undo') { toast('Removed'); card.hidden = true; draft = null; return refresh(); }
+    if (draft.kind === 'payment') { flashPaid(draft.amount, `${draft.account.name.split(' ')[0]} paid back`); card.hidden = true; if (out.message) showMessage(out.message); draft = null; return refresh(); }
     draft = null;
     if (e.mode === 'upi' && e.status === 'open') { openBill = e; showOpenBill(e, out.upi); }
-    else if (e.mode === 'khata') { card.className = 'card khata'; card.innerHTML = `<div class="who"><b>${esc(e.customer)}</b>${e.company ? `<span class="chip warn">${esc(e.company)}</span>` : ''}</div><div class="total"><span class="small">On khata</span><span class="v num">₹${inr(e.total)}</span></div><p class="small">Khata total ₹${inr(out.balance)}</p>${msgHtml(out.message)}<button class="btn ghost" data-act="done">Done</button>`; }
-    else { card.className = 'card paid'; card.innerHTML = `<div class="paidbig">₹${inr(e.total)} cash ✓</div><button class="btn ghost" data-act="done">Next order</button>`; }
+    else if (e.mode === 'khata') {
+      card.className = 'card khata';
+      card.innerHTML = `<div class="who"><b>${esc(e.customer)}</b>${e.company ? `<span class="tag sun">${esc(e.company)}</span>` : ''}</div>
+        <div class="total"><span class="label">On khata</span><span class="v num">₹${inr(e.total)}</span></div>
+        <p class="small" style="margin:0">Khata total ₹${inr(out.balance)}</p>${msgHtml(out.message)}<button class="pop ghost" data-act="done">Next order</button>`;
+    } else { flashPaid(e.total, out.entry.cash_given ? `cash · give back ₹${inr(out.entry.cash_given - e.total)}` : 'cash'); card.hidden = true; }
     refresh();
   } catch (err) { toast(err.message); }
 }
-
 function showOpenBill(e, upi) {
   card.className = 'card';
-  card.innerHTML = `<div class="total"><span class="small">Waiting for UPI</span><span class="v num">₹${inr(e.total)}</span></div>
-    <div class="qr"><img alt="UPI QR for ₹${inr(e.total)}" src="/api/qr?d=${encodeURIComponent(upi)}" width="190" height="190" style="display:block;width:100%;height:auto"></div>
-    <p class="small" style="text-align:center">Customer scans and pays any UPI app. Ganana marks it paid by itself when the payment alert arrives on this phone.</p>
-    <div class="actions"><button class="btn ghost" data-act="cashpaid">Paid cash</button>${S.demo ? '<button class="btn go" data-act="simulate">Simulate UPI received</button>' : '<button class="btn ghost" data-act="done">Hide</button>'}</div>`;
+  card.innerHTML = `<div class="total"><span class="label">Waiting for UPI</span><span class="v num">₹${inr(e.total)}</span></div>
+    <div class="qr"><img alt="UPI QR for ₹${inr(e.total)}" src="/api/qr?d=${encodeURIComponent(upi)}" width="196" height="196"></div>
+    <p class="small" style="text-align:center;margin:0">Customer scans with any UPI app. Ganana marks it paid by itself when the payment alert arrives on this phone.</p>
+    <div class="actions"><button class="pop ghost" data-act="cashpaid">Paid cash</button>${S.demo ? '<button class="pop go" data-act="simulate">Simulate UPI ✓</button>' : '<button class="pop ghost" data-act="done">Hide</button>'}</div>`;
 }
-function msgHtml(m) {
-  if (!m) return '';
-  return `<div class="eyebrow">WhatsApp to ${esc(m.phone)}</div><div class="msg">${esc(m.text)}</div><a class="btn go" href="${esc(m.wa)}" target="_blank" rel="noopener" data-msg="${m.id}">Send on WhatsApp</a>`;
+const msgHtml = (m) => !m ? '' : `<span class="label">WhatsApp to ${esc(m.phone)}</span><div class="msg">${esc(m.text)}</div><a class="pop go" href="${esc(m.wa)}" target="_blank" rel="noopener" data-msg="${m.id}">Send on WhatsApp</a>`;
+const showMessage = (m) => openSheet(`<h2 class="disp" style="margin:0;font-size:22px">Receipt</h2>${msgHtml(m)}<button class="pop ghost" data-close>Close</button>`);
+
+// ---------------- posts: offers and festival wishes ----------------
+let lastPost = null;
+async function showPost(d, target) {
+  const box = target === 'posts' ? $('#postOut') : card;
+  if (box === card) { card.hidden = false; card.className = 'card'; } else box.hidden = false;
+  box.innerHTML = `<canvas class="poster" id="posterCanvas" aria-label="${esc(d.post.headline)}"></canvas>
+    <div class="actions" style="grid-template-columns:1fr 1fr"><button class="pop ghost" data-post="regulars">Send to regulars</button><button class="pop go" data-post="share">Share</button></div>
+    <p class="small" style="margin:0">Share opens WhatsApp with the poster, for Status or any chat.</p>`;
+  lastPost = d.post;
+  await drawPoster(box.querySelector('canvas'), d.post, SITE.replace(/^https?:\/\//, ''));
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-function showMessage(m) { openSheet(`<h2 style="margin:0">Receipt</h2>${msgHtml(m)}<button class="btn ghost" data-close>Close</button>`); }
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-post]'); if (!b || !lastPost) return;
+  const canvas = b.closest('.card, .postwrap').querySelector('canvas');
+  if (b.dataset.post === 'share') {
+    const file = await posterFile(canvas);
+    const text = `${lastPost.share}\n\nMade with Ganana: ${SITE}`;
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text }); } catch { return; } }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = 'ganana-post.png'; a.click(); window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank'); }
+    const r = await post('/api/posts/shared', { headline: lastPost.headline, channel: 'share' }); $('#sharesN').textContent = r.shares; toast('Shared');
+  }
+  if (b.dataset.post === 'regulars') {
+    const text = `${lastPost.share}\n\nMade with Ganana: ${SITE}`;
+    openSheet(`<h2 class="disp" style="margin:0;font-size:22px">Send to regulars</h2><p class="small" style="margin:0">One tap each. Opens WhatsApp with the message ready.</p>
+      <div class="list">${S.khata.map((a) => `<div class="row" style="cursor:default"><b>${esc(a.name)}</b><a class="pop go sm" target="_blank" rel="noopener" data-sent href="https://wa.me/${a.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}">Send</a></div>`).join('')}</div>
+      <button class="pop ghost" data-close>Close</button>`);
+  }
+});
 
 // ---------------- live updates ----------------
+const RECEIVED = { en: '{a} rupees received.', hi: '{a} रुपये मिल गए।', te: '{a} రూపాయలు వచ్చాయి.', kn: '{a} ರೂಪಾಯಿ ಬಂತು.', ta: '{a} ரூபாய் வந்தது.', bn: '{a} টাকা পাওয়া গেছে।', mr: '{a} रुपये मिळाले.' };
 const es = new EventSource('/api/events');
 es.onmessage = (ev) => {
   const e = JSON.parse(ev.data);
   if (e.type === 'bill_paid' && openBill && e.entry.id === openBill.id) {
-    card.className = 'card paid';
-    card.innerHTML = `<div class="paidbig">₹${inr(e.entry.total)} received ✓</div><p class="small" style="text-align:center">${e.entry.paid_via === 'cash' ? 'Cash' : 'UPI payment seen on the phone'}</p><button class="btn ghost" data-act="done">Next order</button>`;
-    speak(receivedLine(e.entry.total, e.entry.lang), e.entry.lang);
-    openBill = null;
+    flashPaid(e.entry.total, e.entry.paid_via === 'cash' ? 'cash received' : 'UPI received');
+    speak((RECEIVED[e.entry.lang] || RECEIVED.en).replace('{a}', inr(e.entry.total)), e.entry.lang);
+    card.hidden = true; openBill = null;
   }
-  if (e.type === 'khata_paid') toast(`${e.entry.customer} paid ₹${inr(e.entry.total)}`);
+  if (e.type === 'khata_paid' && !draft) toast(`${e.entry.customer} paid ₹${inr(e.entry.total)}`);
   refresh();
 };
-const RECEIVED = { en: '{a} rupees received.', hi: '{a} रुपये मिल गए।', te: '{a} రూపాయలు వచ్చాయి.', kn: '{a} ರೂಪಾಯಿ ಬಂತು.', ta: '{a} ரூபாய் வந்தது.', bn: '{a} টাকা পাওয়া গেছে।', mr: '{a} रुपये मिळाले.' };
-const receivedLine = (a, l) => (RECEIVED[l] || RECEIVED.en).replace('{a}', inr(a));
 
-// ---------------- khata sheet, undo, menu ----------------
+// ---------------- khata sheet, statements, undo, menu, invite ----------------
 document.addEventListener('click', async (e) => {
   const v = e.target.closest('[data-void]');
   if (v) { await api(`/api/entries/${v.dataset.void}`, { method: 'DELETE' }); toast('Removed'); return refresh(); }
   const s = e.target.closest('[data-stmt]');
   if (s) {
     const st = await api(`/api/statement/${s.dataset.stmt}`);
-    openSheet(`<p class="eyebrow">Month-end statement</p><h2 style="margin:0">${esc(st.to)} · ₹${inr(st.total)}</h2><div class="msg">${esc(st.text)}</div>
-      ${st.upi ? `<div class="qr"><img alt="UPI QR" src="/api/qr?d=${encodeURIComponent(st.upi)}" style="display:block;width:100%;height:auto"></div>` : ''}
-      <a class="btn go" href="${esc(st.wa)}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="btn ghost" data-close>Close</button>`);
+    openSheet(`<span class="label">Month-end statement</span><h2 class="disp" style="margin:0;font-size:24px">${esc(st.to)} · ₹${inr(st.total)}</h2><div class="msg">${esc(st.text)}</div>
+      ${st.upi ? `<div class="qr"><img alt="UPI QR" src="/api/qr?d=${encodeURIComponent(st.upi)}"></div>` : ''}
+      <a class="pop go" href="${esc(st.wa)}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="pop ghost" data-close>Close</button>`);
   }
   const m = e.target.closest('[data-msg]');
   if (m) post(`/api/messages/${m.dataset.msg}/sent`).then(refresh);
   if (e.target.closest('[data-close]') || e.target.id === 'sheet') $('#sheet').hidden = true;
 });
-$('#sendAll').addEventListener('click', async () => {
-  const r = await api('/api/statements');
-  openSheet(`<p class="eyebrow">Month end</p><h2 style="margin:0">${r.count} statements · ₹${inr(r.total)} due</h2>
-    ${r.statements.map((st) => `<div class="row" style="cursor:default"><div><b>${esc(st.to)}</b><div class="sub">${st.kind === 'company' ? 'company account' : 'khata'}</div></div>
-      <div style="display:flex;gap:8px;align-items:center"><span class="amt due">₹${inr(st.total)}</span><a class="btn go" style="min-height:38px;padding:8px 12px" href="${esc(st.wa)}" target="_blank" rel="noopener">Send</a></div></div>`).join('')}
-    <button class="btn ghost" data-close>Close</button>`);
-});
 function openSheet(html) { $('#sheetBody').innerHTML = html; $('#sheet').hidden = false; }
 
+$('#sendAll').addEventListener('click', async () => {
+  const r = await api('/api/statements');
+  openSheet(`<span class="label">Month end</span><h2 class="disp" style="margin:0;font-size:24px">${r.count} statements · ₹${inr(r.total)}</h2>
+    <div class="list">${r.statements.map((st) => `<div class="row" style="cursor:default"><div><b>${esc(st.to)}</b><div class="sub">${st.kind === 'company' ? 'company account' : 'khata'}</div></div>
+      <div style="display:flex;gap:10px;align-items:center"><span class="amt due">₹${inr(st.total)}</span><a class="pop go sm" href="${esc(st.wa)}" target="_blank" rel="noopener">Send</a></div></div>`).join('')}</div>
+    <button class="pop ghost" data-close>Close</button>`);
+});
 $('#itemForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('#itemName').value.trim(), price = Number($('#itemPrice').value);
   if (!name || !(price > 0)) return toast('Item and price needed');
   await post('/api/items', { name, price }); $('#itemName').value = ''; $('#itemPrice').value = ''; refresh();
 });
+$('#invite').addEventListener('click', () => {
+  const text = `I run my counter by voice now. I just say the order and Ganana does the bill, the khata and the WhatsApp. Any language. Try it: ${SITE}`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+});
 
 document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('nav.tabs button').forEach((x) => x.removeAttribute('aria-current'));
   b.setAttribute('aria-current', 'page');
-  for (const t of ['counter', 'khata', 'menu', 'more']) $(`#tab-${t}`).hidden = t !== b.dataset.tab;
+  for (const t of ['counter', 'khata', 'posts', 'more']) $(`#tab-${t}`).hidden = t !== b.dataset.tab;
   window.scrollTo(0, 0);
 }));
 

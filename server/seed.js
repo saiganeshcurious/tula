@@ -45,8 +45,8 @@ const KHATA = [
 ];
 
 export function seedDemo(db) {
-  db.prepare('INSERT INTO shop (id, name, upi_id, upi_name, lang) VALUES (1, ?, ?, ?, ?)')
-    .run("Anu's Kitchen", 'anuskitchen@upi', "Anu's Kitchen", 'en');
+  db.prepare('INSERT INTO shop (id, name, upi_id, upi_name, phone, lang) VALUES (1, ?, ?, ?, ?, ?)')
+    .run("Anu's Kitchen", 'anuskitchen@upi', "Anu's Kitchen", '+91 90000 00100', 'en');
   const addItem = db.prepare('INSERT INTO items (name, aliases, price, unit) VALUES (?, ?, ?, ?)');
   for (const [n, a, p, u] of MENU) addItem.run(n, JSON.stringify(a), p, u);
   const addContact = db.prepare('INSERT INTO contacts (name, phone) VALUES (?, ?)');

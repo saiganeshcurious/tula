@@ -49,6 +49,7 @@ export function draftFrom(db, parsed, said) {
 
   if (parsed.intent === 'question') return answer(db, ctx, parsed, lang, said);
   if (parsed.intent === 'undo') return keep({ ...base, kind: 'undo', say: say('undone', lang), ready: true });
+  if (parsed.intent === 'post' && parsed.post) return keep({ ...base, kind: 'post', post: finishPost(parsed.post, ctx.shop, lang, said), ready: true, say: say('postReady', lang) });
 
   if (parsed.intent === 'payment') {
     const who = parsed.customer ? resolve(ctx.people, parsed.customer) : { none: true };
@@ -126,6 +127,35 @@ function sayFor(db, d) {
 
 const first = (name) => String(name).split(' ')[0];
 const pick = (p) => ({ id: p.id, name: p.name, phone: p.phone, company_id: p.company_id ?? null, company: p.company ?? null, lang: p.lang ?? 'en' });
+
+// ---------- offers and festival posts (the growth loop) ----------
+import { rulePost } from './understand.js';
+const occasionIn = (t) => rulePost(`${t} share`)?.occasion || null;
+const OCC_NAME = { diwali: 'Happy Diwali', dasara: 'Happy Dasara', rakhi: 'Happy Raksha Bandhan', holi: 'Happy Holi', eid: 'Eid Mubarak', christmas: 'Merry Christmas', newyear: 'Happy New Year', sankranti: 'Happy Sankranti', pongal: 'Happy Pongal', ugadi: 'Happy Ugadi', onam: 'Happy Onam', ganesh: 'Happy Ganesh Chaturthi' };
+function finishPost(p, shop, lang = 'en', said = '') {
+  // The poster speaks the owner's language: an English request never gets a Telugu poster.
+  const indic = /[\u0900-\u0DFF]/;
+  if (lang === 'en' && !indic.test(said) && (indic.test(p.headline || '') || indic.test(p.line || ''))) p = { ...p, headline: null, line: null };
+  if (!p.occasion) p = { ...p, occasion: occasionIn(`${said} ${p.product || ''}`) };
+  const what = [p.brand, p.product].filter(Boolean).join(' ') || 'Selected products';
+  // Safety net: never print the owner's instruction on a customer poster.
+  const strip = (t) => t && t.replace(/\b(share( it| this)?( with)?( everyone| all| all customers)?|send( to)?( all| everyone)?|andariki share cheyyi|andariki|sabko bhejo|sabko|wish to all customers|to all customers|with everyone)\b/gi, '').replace(/\s{2,}/g, ' ').replace(/[\s,]+$/, '').trim();
+  p = { ...p, headline: strip(p.headline) || null, line: strip(p.line) || null };
+  let headline = p.headline;
+  if (!headline) {
+    if (p.type === 'greeting') headline = OCC_NAME[p.occasion] || 'Warm wishes';
+    else if (p.discount_pct) headline = `${p.discount_pct}% off`;
+    else if (p.type === 'new') headline = 'Now available';
+    else headline = p.occasion ? `${OCC_NAME[p.occasion].replace('Happy ', '')} specials` : 'Special offer';
+  }
+  let line = p.line;
+  if (!line) {
+    if (p.type === 'greeting') line = `Warm wishes to you and your family from ${shop.name}.`;
+    else line = `${what}${p.price_from ? ` from ₹${inr(p.price_from)}` : ''}${p.discount_pct ? `, ${p.discount_pct}% off` : ''} at ${shop.name}.`;
+  }
+  const share = `${headline}\n${line}\n\n${shop.name}${shop.phone ? ' · Order on WhatsApp: ' + shop.phone : ''}`;
+  return { ...p, what, headline, line, shop: shop.name, shop_phone: shop.phone || null, share };
+}
 
 // ---------- the owner's answers to a "needs" question ----------
 export function resolveDraft(db, d, answer) {

@@ -3,46 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0C0E12">
+<meta name="theme-color" content="#0B0B0D">
 <title>Ganana · speak the order</title>
+<meta name="description" content="Speak the order. The count is done. Voice-first counter and khata for India's small sellers.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Instrument+Sans:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..900&family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@500&family=Tiro+Devanagari+Hindi&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div class="app">
   <header class="top">
-    <div class="brand"><b>गणना</b><span id="shopName">Ganana</span></div>
-    <span class="chip" id="modeChip">demo shop</span>
+    <div class="mark"><b>गणना</b><span id="shopName">Ganana</span></div>
+    <span class="tag" id="modeChip">demo shop</span>
   </header>
 
   <div class="stats" aria-label="Today">
-    <div class="stat in"><div class="eyebrow">Collected</div><div class="v num" id="sCollected">0</div></div>
-    <div class="stat due"><div class="eyebrow">Khata due</div><div class="v num" id="sDue">0</div></div>
-    <div class="stat"><div class="eyebrow">Waiting</div><div class="v num" id="sOpen">0</div></div>
+    <div class="stat in"><span class="label">Collected today</span><span class="v num" id="sCollected">₹0</span></div>
+    <div class="stat due"><span class="label">Khata due</span><span class="v num" id="sDue">₹0</span></div>
+    <div class="stat"><span class="label">Waiting UPI</span><span class="v num" id="sOpen">0</span></div>
   </div>
+  <p class="streak" id="streak"><i aria-hidden="true"></i><span>0 orders spoken today</span></p>
   <div class="banner" id="keyBanner" hidden>Voice key not set on this server. Type the order below; it runs the same way. Speaking works on the live link.</div>
 
   <main>
     <!-- COUNTER -->
     <section id="tab-counter">
-      <div class="counter">
+      <div class="stage">
         <button class="mic" id="mic" aria-label="Hold and say the order">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>
+          <canvas id="wave" aria-hidden="true"></canvas>
+          <span class="face">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 10.5a7 7 0 0 0 14 0"/><path d="M12 17.5v4"/></svg>
+            <span class="cta" id="micCta">Hold to speak</span>
+            <span class="sub" id="micSub">Any language. Any mix.</span>
+          </span>
         </button>
-        <div class="hint" id="hint">Hold and say the order, in any language</div>
         <div class="heard" id="heard"></div>
         <form class="type" id="typeForm" autocomplete="off">
-          <label for="typeIn" class="small" hidden>Or type the order</label>
+          <label for="typeIn" hidden>Or type the order</label>
           <input id="typeIn" placeholder="or type: Sai, one burrito, khata" enterkeyhint="send">
-          <button class="btn" type="submit">Go</button>
+          <button class="pop sm" type="submit">Go</button>
         </form>
         <div class="tries" id="tries" aria-label="Try these">
           <button type="button">ek chicken biryani, ek coke</button>
-          <button type="button">Sai, one habanero burrito, khata</button>
+          <button type="button">Sai, oka habanero burrito, khata</button>
           <button type="button">Priya, Scaler, eradu coffee</button>
           <button type="button">2 chai, 1 samosa, cash, 100 diya</button>
           <button type="button">Ravi paid 500</button>
@@ -52,7 +58,7 @@
         <div id="card" class="card" hidden></div>
       </div>
       <div class="section">
-        <h2>Recent at the counter</h2>
+        <h2>Recent</h2>
         <div class="list" id="recent"></div>
       </div>
     </section>
@@ -60,59 +66,77 @@
     <!-- KHATA -->
     <section id="tab-khata" hidden>
       <div class="section">
-        <button class="btn primary" id="sendAll" type="button">Send month-end statements</button>
-        <p class="small">One WhatsApp per company and per regular, with dated entries, total and a UPI pay link.</p>
+        <button class="pop sun" id="sendAll" type="button">Send month-end statements</button>
+        <p class="small">One WhatsApp per company and per regular: dated entries, total, and a UPI pay link.</p>
       </div>
+      <div class="section"><h2>Companies</h2><div class="list" id="companies"></div></div>
       <div class="section">
-        <h2>Companies</h2>
-        <div class="list" id="companies"></div>
-      </div>
-      <div class="section">
-        <h2>Khata</h2>
+        <h2>Regulars</h2>
         <p class="small">Credit only for people in your contacts. Every entry sends them a WhatsApp line.</p>
         <div class="list" id="people"></div>
       </div>
     </section>
 
-    <!-- MENU -->
-    <section id="tab-menu" hidden>
+    <!-- POSTS -->
+    <section id="tab-posts" hidden>
       <div class="section">
-        <h2>Menu</h2>
-        <p class="small">Prices come from here, never from the AI. Say "burrito 180" or add below.</p>
-        <form class="type" id="itemForm" autocomplete="off">
-          <input id="itemName" placeholder="item" aria-label="Item name">
-          <input id="itemPrice" placeholder="₹" inputmode="numeric" style="max-width:90px" aria-label="Price">
-          <button class="btn" type="submit">Add</button>
-        </form>
-        <div class="list" id="menu"></div>
+        <h2>Say it. Share it.</h2>
+        <p class="small">Speak an offer, a new arrival or a festival wish on the Counter mic. Ganana makes the poster in your language, ready for WhatsApp Status and your regulars.</p>
+        <div class="tries" id="postTries">
+          <button type="button">Dodla Dairy offer, 15 percent off on selected products, share with everyone</button>
+          <button type="button">ROK milk launched, share</button>
+          <button type="button">Rakhi available from 50 rupees</button>
+          <button type="button">Diwali pataka available, share with all</button>
+          <button type="button">Dodla dairy lo 15 percent off, andariki share cheyyi</button>
+        </div>
+        <p class="label" style="margin-top:6px">Coming up</p>
+        <div class="festivals" id="festivals">
+          <button type="button" data-say="Merry Christmas wish to all customers">Christmas · 25 Dec</button>
+          <button type="button" data-say="Happy New Year wish to all customers">New Year · 1 Jan</button>
+          <button type="button" data-say="Happy Sankranti wish to all customers">Sankranti · mid Jan</button>
+        </div>
       </div>
+      <div class="loop"><span class="v num" id="sharesN">0</span><div><b>posts shared</b><div class="small">Every poster carries your shop's name and "Made with Ganana". Other shop owners see it and ask for it.</div></div></div>
+      <div id="postOut" class="postwrap section" hidden></div>
     </section>
 
     <!-- MORE -->
     <section id="tab-more" hidden>
       <div class="section">
         <h2>Screens</h2>
-        <a class="row" href="/customer" target="_blank" rel="noopener"><div><b>Customer screen</b><div class="sub">Open on a second phone or tablet facing the customer. Shows the bill and QR, turns green when the money lands.</div></div><span>↗</span></a>
+        <a class="row" href="/customer" target="_blank" rel="noopener"><div><b>Customer screen</b><div class="sub">Second phone or tablet facing the customer. Bill and QR; turns green when the money lands.</div></div><span>↗</span></a>
         <a class="row" href="/tested" target="_blank" rel="noopener"><div><b>Tested</b><div class="sub">How accurately Ganana understood real spoken orders.</div></div><span>↗</span></a>
       </div>
       <div class="section">
-        <h2>Messages sent</h2>
-        <div class="list" id="messages"></div>
+        <h2>Menu</h2>
+        <p class="small">Prices come from here, never from the AI.</p>
+        <form class="type" id="itemForm" autocomplete="off">
+          <input id="itemName" placeholder="item" aria-label="Item name">
+          <input id="itemPrice" placeholder="₹" inputmode="numeric" style="max-width:90px" aria-label="Price">
+          <button class="pop sm" type="submit">Add</button>
+        </form>
+        <div class="list" id="menu"></div>
+      </div>
+      <div class="section"><h2>Messages</h2><div class="list" id="messages"></div></div>
+      <div class="section">
+        <h2>Invite a shop</h2>
+        <p class="small">Know another stall or shop owner? Send them Ganana. It is one link, no install.</p>
+        <button class="pop go" id="invite" type="button">Invite on WhatsApp</button>
       </div>
       <div class="section">
         <h2>How it works</h2>
-        <p class="small">Speech to text and understanding: Sarvam AI (Saaras v4, sarvam-105b). Read-back voice: Sarvam Bulbul. Prices, totals, khata and payment matching: plain code in this app. Payments go straight to the shop's own UPI; Ganana only reads that the money arrived.</p>
+        <p class="small">Speech to text and understanding: Sarvam AI (Saaras v4, sarvam-105b). Read-back voice: Sarvam Bulbul. Prices, totals, khata and payment matching: plain code in this app. Payments go straight to the shop's own UPI; Ganana only notices that the money arrived.</p>
       </div>
     </section>
   </main>
 </div>
 
-<nav class="tabs" aria-label="Sections"><div class="in">
+<nav class="tabs" aria-label="Sections">
   <button data-tab="counter" aria-current="page">Counter</button>
   <button data-tab="khata">Khata</button>
-  <button data-tab="menu">Menu</button>
+  <button data-tab="posts">Posts</button>
   <button data-tab="more">More</button>
-</div></nav>
+</nav>
 
 <div class="sheet-bg" id="sheet" hidden><div class="sheet" id="sheetBody" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden></div>
