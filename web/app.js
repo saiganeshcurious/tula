@@ -30,14 +30,15 @@ function countTo(el, to, prefix = '₹') {
 // ---------------- state and lists ----------------
 async function refresh() {
   S = await api('/api/state');
-  $('#shopName').textContent = S.shop.name;
-  $('#modeChip').textContent = S.demo ? 'demo shop' : 'live';
-  $('#modeChip').classList.toggle('sun', !S.demo);
+  const owner = S.shop.name.replace(/[’']s .*$/, '');
+  const hr = new Date().getHours();
+  $('#hello').textContent = `${hr < 12 ? 'Good morning' : hr < 17 ? 'Namaste' : 'Good evening'}, ${owner}`;
+  $('#modeChip').textContent = S.demo ? 'demo shop' : S.shop.name;
   $('#keyBanner').hidden = S.voice;
+  if (!S.voice) { $('#typeForm').hidden = false; $('#showType').hidden = true; }
   countTo($('#sCollected'), S.summary.collected);
   countTo($('#sDue'), S.summary.khata_due);
-  $('#sOpen').textContent = S.summary.open_count;
-  $('#streak span').textContent = `${S.voice_today} ${S.voice_today === 1 ? 'order' : 'orders'} spoken today · nothing typed, nothing written`;
+  $('#streak span').textContent = S.voice_today ? `${S.voice_today} ${S.voice_today === 1 ? 'order' : 'orders'} spoken today. Nothing written down.` : '';
   $('#sharesN').textContent = S.posts_shared;
   renderRecent(); renderKhata(); renderMenu(); renderMessages();
 }
@@ -52,19 +53,21 @@ function entryLine(e) {
 function renderRecent() {
   $('#recent').innerHTML = S.recent.map((e) => {
     const l = entryLine(e);
-    return `<div class="row"><div><b>${esc(l.title)}</b><div class="sub">${esc(l.sub)}</div></div>
-      <div style="display:flex;gap:10px;align-items:center"><span class="amt ${l.cls}">${l.amt}</span>${e.said ? `<button class="undo" data-void="${e.id}" aria-label="Undo this entry">Undo</button>` : ''}</div></div>`;
+    return `<div class="row" style="cursor:default"><span class="av ${l.cls === 'due' ? '' : 'in'}" aria-hidden="true">${avatar(e)}</span><div><b>${esc(l.title)}</b><div class="sub">${esc(l.sub)}</div></div>
+      <div style="display:grid;gap:4px;justify-items:end"><span class="amt ${l.cls}">${l.amt}</span>${e.said ? `<button class="undo" data-void="${e.id}" aria-label="Undo this entry">Undo</button>` : ''}</div></div>`;
   }).join('') || '<p class="small">Nothing yet. Say the first order.</p>';
 }
+const initials = (n) => String(n || '').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+function avatar(e) { return e.customer ? esc(initials(e.customer)) : '₹'; }
 function renderKhata() {
-  $('#companies').innerHTML = S.companies.map((c) => `<button class="row" data-stmt="company/${c.id}"><div><b>${esc(c.name)}</b><div class="sub">${c.people.length} people · ${c.people.map((p) => esc(p.name.split(' ')[0])).join(', ')}</div></div><span class="amt due">₹${inr(c.balance)}</span></button>`).join('');
-  $('#people').innerHTML = S.khata.map((a) => `<button class="row" data-stmt="person/${a.id}"><div><b>${esc(a.name)}</b><div class="sub">${a.company ? esc(a.company) + ' · ' : ''}${a.last ? 'last ' + new Date(a.last).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'new'}</div></div><span class="amt ${a.balance > 0 ? 'due' : 'in'}">₹${inr(a.balance)}</span></button>`).join('');
+  $('#companies').innerHTML = S.companies.map((c) => `<button class="row" data-stmt="company/${c.id}"><span class="av" aria-hidden="true">${esc(initials(c.name))}</span><div><b>${esc(c.name)}</b><div class="sub">${c.people.length} ${c.people.length === 1 ? "person" : "people"} · ${c.people.map((p) => esc(p.name.split(' ')[0])).join(', ')}</div></div><span class="amt due">₹${inr(c.balance)}</span></button>`).join('');
+  $('#people').innerHTML = S.khata.map((a) => `<button class="row" data-stmt="person/${a.id}"><span class="av ${a.balance > 0 ? '' : 'in'}" aria-hidden="true">${esc(initials(a.name))}</span><div><b>${esc(a.name)}</b><div class="sub">${a.company ? esc(a.company) + ' · ' : ''}${a.last ? 'last ' + new Date(a.last).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'new'}</div></div><span class="amt ${a.balance > 0 ? 'due' : 'in'}">₹${inr(a.balance)}</span></button>`).join('');
 }
 function renderMenu() {
-  $('#menu').innerHTML = S.items.map((i) => `<div class="row"><div><b>${esc(i.name)}</b><div class="sub">${esc((i.aliases || []).slice(0, 4).join(' · '))}</div></div><span class="amt">₹${inr(i.price)}</span></div>`).join('');
+  $('#menu').innerHTML = S.items.map((i) => `<div class="row plain" style="cursor:default"><div><b>${esc(i.name)}</b><div class="sub">${esc((i.aliases || []).slice(0, 4).join(' · '))}</div></div><span class="amt">₹${inr(i.price)}</span></div>`).join('');
 }
 function renderMessages() {
-  $('#messages').innerHTML = S.messages.map((m) => `<div class="row" style="cursor:default"><div><div class="msg">${esc(m.text)}</div><div class="sub">${esc(m.phone || '')} · ${m.status === 'queued' ? 'ready to send' : 'opened in WhatsApp'}</div></div></div>`).join('') || '<p class="small">No messages yet.</p>';
+  $('#messages').innerHTML = S.messages.map((m) => `<div class="row plain" style="cursor:default"><div><div class="msg">${esc(m.text)}</div><div class="sub">${esc(m.phone || '')} · ${m.status === 'queued' ? 'ready to send' : 'opened in WhatsApp'}</div></div></div>`).join('') || '<p class="small">No messages yet.</p>';
 }
 
 // ---------------- speaking back ----------------
@@ -95,7 +98,7 @@ function drawWave(stream) {
     const data = new Uint8Array(an.frequencyBinCount), g = wave.getContext('2d');
     const tick = () => {
       const w = (wave.width = wave.clientWidth * devicePixelRatio), h = (wave.height = wave.clientHeight * devicePixelRatio);
-      an.getByteFrequencyData(data); g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(43,3,0,.85)';
+      an.getByteFrequencyData(data); g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.92)';
       const bars = 36, bw = w / bars;
       for (let i = 0; i < bars; i++) { const v = data[Math.floor((i / bars) * data.length * 0.7)] / 255; const bh = Math.max(6, v * h * 0.8); g.fillRect(i * bw + bw * 0.2, (h - bh) / 2, bw * 0.6, bh); }
       raf = requestAnimationFrame(tick);
@@ -105,7 +108,7 @@ function drawWave(stream) {
 }
 async function startRec() {
   if (recording) return;
-  if (!S?.voice) { $('#micCta').textContent = 'Type below'; $('#micSub').textContent = 'Voice key not set on this server'; $('#typeIn').focus(); return; }
+  if (!S?.voice) { setHint('Voice is off here', 'Type the order below'); $('#typeForm').hidden = false; $('#typeIn').focus(); return; }
   player.pause();
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
@@ -113,10 +116,10 @@ async function startRec() {
     rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); chunks = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = () => { cancelAnimationFrame(raf); stream.getTracks().forEach((t) => t.stop()); sendAudio(new Blob(chunks, { type: rec.mimeType || 'audio/webm' })); };
-    rec.start(); recording = true; mic.classList.add('rec'); $('#micCta').textContent = 'Listening'; $('#micSub').textContent = 'Let go when done';
+    rec.start(); recording = true; mic.classList.add('rec'); setHint('Listening…', 'Tap again when done');
     drawWave(stream); navigator.vibrate?.(20);
   } catch {
-    $('#micCta').textContent = 'Mic blocked'; $('#micSub').textContent = location.protocol === 'https:' || location.hostname === 'localhost' ? 'Allow the microphone, or type below' : 'Needs https. Type below';
+    setHint('Microphone is blocked', location.protocol === 'https:' || location.hostname === 'localhost' ? 'Allow it, or type below' : 'Open the https link, or type below'); $('#typeForm').hidden = false;
   }
 }
 function stopRec() { if (!recording) return; recording = false; mic.classList.remove('rec'); rec?.stop(); }
@@ -124,10 +127,13 @@ mic.addEventListener('pointerdown', (e) => { e.preventDefault(); downAt = Date.n
 mic.addEventListener('pointerup', () => { if (recording && Date.now() - downAt > 350) stopRec(); }); // hold to talk; a quick tap toggles
 mic.addEventListener('pointerleave', () => { if (recording && Date.now() - downAt > 350) stopRec(); });
 mic.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); recording ? stopRec() : startRec(); } });
-const resetMic = () => { mic.classList.remove('busy'); $('#micCta').textContent = 'Hold to speak'; $('#micSub').textContent = 'Any language. Any mix.'; };
+function setHint(a, b) { $('#sayHint').innerHTML = `${esc(a)}<small>${esc(b)}</small>`; }
+const resetMic = () => { mic.classList.remove('busy'); setHint('Tap and speak', '“Sai, one burrito, khata”'); };
+$('#showType').addEventListener('click', () => { $('#typeForm').hidden = !$('#typeForm').hidden; if (!$('#typeForm').hidden) $('#typeIn').focus(); });
+$('#showTries').addEventListener('click', () => { $('#tries').hidden = !$('#tries').hidden; });
 
 async function sendAudio(blob) {
-  mic.classList.add('busy'); $('#micCta').textContent = 'Working'; $('#micSub').textContent = 'Counting';
+  mic.classList.add('busy'); setHint('Counting…', 'One second');
   try {
     const out = await api('/api/voice', { method: 'POST', body: blob, headers: { 'content-type': blob.type } });
     $('#heard').textContent = out.transcript ? `“${out.transcript}”` : '';
@@ -142,11 +148,17 @@ async function sendText(text, target) {
   catch { toast('Could not reach the server.'); }
 }
 $('#typeForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#typeIn').value; $('#typeIn').value = ''; sendText(v); });
-$('#tries').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) sendText(b.textContent); });
+$('#tries').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { $('#tries').hidden = true; sendText(b.textContent); } });
 $('#postTries').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) sendText(b.textContent, 'posts'); });
 $('#festivals').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) sendText(b.dataset.say, 'posts'); });
 
 // ---------------- the card ----------------
+const ic = (d) => `<svg class="i" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  upi: ic('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v7h-7"/>'),
+  cash: ic('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>'),
+  khata: ic('<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/>'),
+};
 const card = $('#card');
 function show(d, target) {
   draft = d; modeChoice = null;
@@ -176,11 +188,11 @@ function show(d, target) {
     ${d.change ? `<p style="margin:0;font-weight:800;font-size:19px">Give back ₹${inr(d.change)} <span class="small">(₹${inr(d.cash_given)} given)</span></p>` : ''}
     ${d.needs ? needsHtml(d) : `
     <div class="modes" role="group" aria-label="How is it paid">
-      <button data-mode="upi" aria-pressed="${d.mode === 'upi'}">UPI now</button>
-      <button data-mode="cash" aria-pressed="${d.mode === 'cash'}">Cash</button>
-      <button data-mode="khata" aria-pressed="${d.mode === 'khata'}" ${d.account ? '' : 'disabled title="Say the customer name to use khata"'}>Khata</button>
+      <button data-mode="upi" aria-pressed="${d.mode === 'upi'}">${ICON.upi}UPI</button>
+      <button data-mode="cash" aria-pressed="${d.mode === 'cash'}">${ICON.cash}Cash</button>
+      <button data-mode="khata" aria-pressed="${d.mode === 'khata'}" ${d.account ? '' : 'disabled title="Say the customer name to use khata"'}>${ICON.khata}Khata</button>
     </div>
-    <div class="actions"><button class="pop ghost" data-act="cancel">Cancel</button><button class="pop sun" data-act="save">Save</button></div>`}`;
+    <div class="actions"><button class="pop ghost" data-act="cancel">✕</button><button class="pop sun" data-act="save">✓ Save</button></div>`}`;
   countTo($('#cardTotal'), d.total);
 }
 function needsHtml(d) {

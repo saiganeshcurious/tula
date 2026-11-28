@@ -3,20 +3,20 @@
 
 const W = 1080, H = 1350;
 const THEMES = {
-  offer: { bg: '#0B0B0D', ink: '#FFFFFF', accent: '#FFD21F', accentInk: '#1A1400', tag: 'OFFER' },
-  new: { bg: '#06352A', ink: '#FFFFFF', accent: '#5CF2A6', accentInk: '#02261A', tag: 'NEW' },
+  offer: { bg: ['#FF9A3C', '#E8501A'], ink: '#FFFFFF', accent: '#FFF3C4', accentInk: '#7A2A05', tag: 'OFFER' },
+  new: { bg: ['#2FBF71', '#0E7A45'], ink: '#FFFFFF', accent: '#FFF3C4', accentInk: '#0B4A2B', tag: 'NEW' },
   diwali: { bg: '#130A30', ink: '#FFF4D6', accent: '#FFC84A', accentInk: '#2A1A00', tag: 'DIWALI', motif: 'diyas' },
   dasara: { bg: '#3B0A0F', ink: '#FFEEDC', accent: '#F6B43C', accentInk: '#2A1400', tag: 'DASARA', motif: 'arches' },
   rakhi: { bg: '#E8630A', ink: '#1F0A00', accent: '#7A0E0E', accentInk: '#FFF1E0', tag: 'RAKSHA BANDHAN', motif: 'thread' },
   christmas: { bg: '#08321F', ink: '#FFFFFF', accent: '#FF4D3D', accentInk: '#FFFFFF', tag: 'CHRISTMAS', motif: 'stars' },
-  newyear: { bg: '#0B0B0D', ink: '#FFFFFF', accent: '#FFD21F', accentInk: '#1A1400', tag: 'NEW YEAR', motif: 'confetti' },
+  newyear: { bg: ['#2B2E83', '#141652'], ink: '#FFFFFF', accent: '#FFD21F', accentInk: '#1A1400', tag: 'NEW YEAR', motif: 'confetti' },
   sankranti: { bg: '#1679D8', ink: '#FFFFFF', accent: '#FFE14D', accentInk: '#1A1400', tag: 'SANKRANTI', motif: 'kites' },
   pongal: { bg: '#1679D8', ink: '#FFFFFF', accent: '#FFE14D', accentInk: '#1A1400', tag: 'PONGAL', motif: 'kites' },
-  holi: { bg: '#141414', ink: '#FFFFFF', accent: '#FFB000', accentInk: '#1A1400', tag: 'HOLI', motif: 'confetti' },
+  holi: { bg: ['#FFB000', '#F26B21'], ink: '#FFFFFF', accent: '#FFFFFF', accentInk: '#7A2A05', tag: 'HOLI', motif: 'confetti' },
 };
 const themeFor = (p) => THEMES[p.occasion] || THEMES[p.type === 'new' ? 'new' : 'offer'];
 
-function font(ctx, size, weight = 800, stretch = 'expanded', family = 'Archivo') {
+function font(ctx, size, weight = 800, stretch = 'normal', family = 'Inter') {
   ctx.font = `${weight} ${size}px "${family}", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Kannada", "Noto Sans Tamil", sans-serif`;
   try { ctx.fontStretch = stretch; } catch { /* older browsers */ }
 }
@@ -70,54 +70,59 @@ function motif(ctx, t, top, bottom) {
   ctx.restore();
 }
 
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
 export async function drawPoster(canvas, p, url) {
-  try { await Promise.all([document.fonts.load('800 100px Archivo'), document.fonts.load('600 40px Manrope')]); } catch { /* fallback fonts */ }
+  try { await Promise.all([document.fonts.load('800 100px Inter'), document.fonts.load('600 40px Inter')]); } catch { /* fallback fonts */ }
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d'); const t = themeFor(p);
-  ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H);
+  if (Array.isArray(t.bg)) { const g = ctx.createLinearGradient(0, 0, W * 0.4, H); g.addColorStop(0, t.bg[0]); g.addColorStop(1, t.bg[1]); ctx.fillStyle = g; } else ctx.fillStyle = t.bg;
+  ctx.fillRect(0, 0, W, H);
+  // A soft sun in the corner: warmth without clutter.
+  const sun = ctx.createRadialGradient(W - 120, 140, 10, W - 120, 140, 420); sun.addColorStop(0, 'rgba(255,255,255,.22)'); sun.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sun; ctx.fillRect(0, 0, W, H);
 
   // Top: shop name and tag.
-  ctx.fillStyle = t.ink; font(ctx, 40, 800, 'expanded'); ctx.textBaseline = 'top';
-  ctx.fillText(p.shop.toUpperCase(), 72, 72);
-  font(ctx, 26, 700, 'normal', 'JetBrains Mono'); const tag = t.tag; const tw = ctx.measureText(tag).width + 36;
-  ctx.fillStyle = t.accent; ctx.fillRect(W - 72 - tw, 66, tw, 52); ctx.fillStyle = t.accentInk; ctx.fillText(tag, W - 72 - tw + 18, 80);
+  ctx.fillStyle = t.ink; font(ctx, 40, 800, 'normal'); ctx.textBaseline = 'top';
+  ctx.fillText(p.shop, 72, 72);
+  font(ctx, 26, 800, 'normal', 'Inter'); const tag = t.tag; const tw = ctx.measureText(tag).width + 40;
+  ctx.fillStyle = t.accent; roundRect(ctx, W - 72 - tw, 64, tw, 56, 28); ctx.fill(); ctx.fillStyle = t.accentInk; ctx.fillText(tag, W - 72 - tw + 20, 79);
 
   let y = 220;
   // The big number, if there is one.
   if (p.discount_pct) {
-    ctx.fillStyle = t.accent; font(ctx, 300, 900, 'expanded'); ctx.fillText(`${p.discount_pct}%`, 64, y - 20);
-    font(ctx, 110, 900, 'expanded'); ctx.fillText('OFF', 72, y + 270); y += 430;
+    ctx.fillStyle = t.accent; font(ctx, 300, 900, 'normal'); ctx.fillText(`${p.discount_pct}%`, 64, y - 20);
+    font(ctx, 110, 900, 'normal'); ctx.fillText('OFF', 72, y + 270); y += 430;
   } else if (p.price_from) {
-    ctx.fillStyle = t.ink; font(ctx, 54, 700, 'expanded'); ctx.fillText('from', 72, y);
-    ctx.fillStyle = t.accent; font(ctx, 240, 900, 'expanded'); ctx.fillText(`₹${p.price_from}`, 64, y + 54); y += 330;
+    ctx.fillStyle = t.ink; font(ctx, 54, 700, 'normal'); ctx.fillText('from', 72, y);
+    ctx.fillStyle = t.accent; font(ctx, 240, 900, 'normal'); ctx.fillText(`₹${p.price_from}`, 64, y + 54); y += 330;
   } else if (p.type === 'greeting') {
     // Centre a wish in the upper two thirds.
-    const hh = fit(ctx, p.headline, W - 144, 3, 128, 56, 900, 'expanded'); font(ctx, 42, 600, 'normal', 'Manrope');
+    const hh = fit(ctx, p.headline, W - 144, 3, 128, 56, 900, 'normal'); font(ctx, 42, 600, 'normal', 'Inter');
     const block = hh.lines.length * hh.size * 1.08 + 24 + wrap(ctx, p.line, W - 144).slice(0, 3).length * 42 * 1.35;
     y = Math.max(220, (H - 250 - block) / 2 - 40);
   } else { y = 260; }
 
   // Headline and line.
   ctx.fillStyle = p.discount_pct || p.price_from ? t.ink : t.accent;
-  const h = fit(ctx, p.headline, W - 144, p.discount_pct || p.price_from ? 2 : 3, p.discount_pct || p.price_from ? 92 : 128, 56, 900, 'expanded');
-  font(ctx, h.size, 900, 'expanded');
+  const h = fit(ctx, p.headline, W - 144, p.discount_pct || p.price_from ? 2 : 3, p.discount_pct || p.price_from ? 92 : 128, 56, 900, 'normal');
+  font(ctx, h.size, 900, 'normal');
   for (const l of h.lines) { ctx.fillText(l, 72, y); y += h.size * 1.08; }
   y += 24; ctx.fillStyle = t.ink; ctx.globalAlpha = .9;
   const b = fit(ctx, p.line, W - 144, 3, 46, 34, 600, 'normal');
-  font(ctx, b.size, 600, 'normal', 'Manrope');
+  font(ctx, b.size, 600, 'normal', 'Inter');
   for (const l of wrap(ctx, p.line, W - 144).slice(0, 3)) { ctx.fillText(l, 72, y); y += b.size * 1.35; }
   ctx.globalAlpha = 1;
 
   // Order box.
   const by = H - 250;
   motif(ctx, t, y + 30, by - 30);
-  ctx.fillStyle = t.accent; ctx.fillRect(72, by, W - 144, 112);
-  ctx.fillStyle = t.accentInk; font(ctx, 26, 700, 'normal', 'JetBrains Mono'); ctx.fillText('ORDER ON WHATSAPP', 104, by + 20);
-  font(ctx, 46, 900, 'expanded'); ctx.fillText(p.shop_phone || p.shop, 104, by + 52);
+  ctx.fillStyle = t.accent; roundRect(ctx, 72, by, W - 144, 116, 28); ctx.fill();
+  ctx.fillStyle = t.accentInk; font(ctx, 26, 700, 'normal', 'Inter'); ctx.fillText('Order on WhatsApp', 108, by + 20);
+  font(ctx, 48, 800); ctx.fillText(p.shop_phone || p.shop, 108, by + 54);
 
   // Footer: the loop.
-  ctx.fillStyle = t.ink; ctx.globalAlpha = .75; font(ctx, 24, 600, 'normal', 'Manrope');
-  ctx.fillText(`Made with गणना Ganana · speak your shop's offers · ${url}`, 72, H - 92);
+  ctx.fillStyle = t.ink; ctx.globalAlpha = .75; font(ctx, 24, 600, 'normal', 'Inter');
+  ctx.fillText(`Made with Ganana गणना  ·  ${url}`, 72, H - 92);
   ctx.globalAlpha = 1;
   return canvas;
 }

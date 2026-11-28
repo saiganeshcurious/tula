@@ -186,11 +186,11 @@ async function payPage(res, token) {
   const qr = await QRCode.toString(upi, { type: 'svg', margin: 1 });
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pay ${esc(shop.name)}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..900&family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap"><link rel="stylesheet" href="/style.css"></head>
+<title>Pay ${esc(shop.name)}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap"><link rel="stylesheet" href="/style.css"></head>
 <body class="pay"><main class="paycard"><p class="label">${esc(shop.name)}</p><h1>₹${inr(link.amount)}</h1>
 <p>Khata balance for ${esc(acct.name)}</p><div class="qr">${qr}</div><p class="small">Scan with any UPI app</p>
 <a class="pop sun" href="${esc(upi)}">Open UPI app</a>
-<p class="small">${link.used_at ? 'Already paid. Thank you.' : 'The shop sees your payment automatically.'}</p><p class="small">Made with गणना Ganana</p></main></body></html>`;
+<p class="small">${link.used_at ? 'Already paid. Thank you.' : 'The shop sees your payment automatically.'}</p><p class="small">Made with Ganana गणना</p></main></body></html>`;
   return send(res, 200, html, 'text/html; charset=utf-8');
 }
 
