@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tula_blue">#2F6BFF</color>
+    <color name="tula_sky">#DCEBFF</color>
+    <color name="tula_ink">#14213D</color>
+    <color name="tula_muted">#5B6B86</color>
+    <color name="tula_paper">#F7FAFF</color>
+    <color name="white">#FFFFFF</color>
+</resources>

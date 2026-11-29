@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tula</string>
+    <string name="listener_label">Tula payment alerts</string>
+    <string name="splash_name">tula तुला</string>
+    <string name="splash_tag">Say the order. Tula counts.</string>
+    <string name="offline_title">Tula can\'t connect right now</string>
+    <string name="offline_body">Check your internet and try again.</string>
+    <string name="retry">Try again</string>
+    <string name="alerts_title">Let Tula hear payments?</string>
+    <string name="alerts_body">Tula reads only \'money received\' alerts from your payment apps and says them aloud, like a soundbox.</string>
+    <string name="alerts_on">Turn on</string>
+    <string name="alerts_later">Later</string>
+    <string name="no_app">No app found to open this.</string>
+    <string name="mic_needed">Allow the microphone to speak orders.</string>
+    <string name="share_failed">Could not share the image.</string>
+</resources>
