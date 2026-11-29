@@ -154,11 +154,23 @@ async function sendAudio(blob) {
   } catch (e) { toast(e.code === 'key_not_set' ? 'Voice key not set. Type the order.' : 'Could not reach the server.'); }
   finally { resetMic(); if (recBtn && recBtn !== mic) recBtn.querySelector('small').textContent = recBtn.dataset.voice === 'menu' ? '“burrito 180, chai 15, samosa 20”' : '“Dodla milk 15% off, share”'; }
 }
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-voice]'); if (!b) return; if (recording) return stopRec(); startRec(b.dataset.voice, b); });
-async function sendText(text, target) {
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-voice]'); if (!b) return;
+  if (!S?.voice) return typeSheet(b.dataset.voice);
+  if (recording) return stopRec(); startRec(b.dataset.voice, b);
+});
+// When voice is off (no key), the same thing can be typed.
+function typeSheet(hint) {
+  const ph = hint === 'menu' ? 'burrito 180, chai 15, samosa 20' : 'Dodla milk 15% off, share';
+  openSheet(`<h2 class="disp" style="margin:0;font-size:22px">${hint === 'menu' ? 'Add to menu' : 'Make a poster'}</h2><p class="small" style="margin:0">Voice is off on this copy. Type it the way you would say it.</p>
+    <form class="type" id="typeSheetForm"><input id="typeSheetIn" placeholder="${ph}" aria-label="${ph}"><button class="pop sun sm">Go</button></form><button class="pop ghost" data-close>Cancel</button>`);
+  $('#typeSheetIn').focus();
+  $('#typeSheetForm').onsubmit = (ev) => { ev.preventDefault(); const v = $('#typeSheetIn').value; $('#sheet').hidden = true; sendText(v, hint === 'post' ? 'posts' : null, hint === 'menu' ? 'menu' : null); };
+}
+async function sendText(text, target, hint = null) {
   if (!text.trim()) return;
   if (!target) lastHeard = text;
-  try { const out = await post('/api/parse', { text }); show(out.draft, target); }
+  try { const out = await post('/api/parse', { text, hint }); show(out.draft, target); }
   catch { toast('Could not reach the server.'); }
 }
 $('#typeForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#typeIn').value; $('#typeIn').value = ''; sendText(v); });
@@ -223,7 +235,9 @@ function needsHtml(d) {
   if (n.type === 'price') return `<div class="ask"><b>${esc(d.say)}</b><form class="type" data-form="price"><input name="price" inputmode="numeric" placeholder="₹" aria-label="Price"><button class="pop sun sm">Set price</button></form></div>`;
   if (n.type === 'which' || n.type === 'which_contact') return `<div class="ask"><b>${esc(d.say)}</b><div class="opts">${n.options.map((o, i) => `<button class="pop sm" data-choice="${i}">${esc(o.name)}${o.company ? ' · ' + esc(o.company) : ''}</button>`).join('')}</div></div>`;
   if (n.type === 'new_khata') return `<div class="ask"><b>${esc(d.say)}</b><div class="opts"><button class="pop sun sm" data-act="start">Start khata for ${esc(n.contact.name)}</button><button class="pop ghost sm" data-act="paynow">Take payment now</button></div></div>`;
-  if (n.type === 'no_contact') return `<div class="ask"><b>${esc(d.say)}</b><div class="opts"><button class="pop sun sm" data-act="paynow">Take payment now</button></div></div>`;
+  if (n.type === 'no_contact') return `<div class="ask"><b>${esc(n.name)} is new. Add the WhatsApp number to start a khata.</b>
+    <form class="type" data-form="addnum"><input name="phone" type="tel" inputmode="tel" placeholder="98765 43210" aria-label="WhatsApp number of ${esc(n.name)}"><button class="pop sun sm">Add</button></form>
+    <div class="opts"><button class="pop ghost sm" data-act="paynow">Take payment now instead</button></div></div>`;
   return '';
 }
 function answerHtml(d) {
@@ -250,7 +264,14 @@ card.addEventListener('click', async (e) => {
 });
 card.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const price = Number(new FormData(e.target).get('price'));
+  const fd = new FormData(e.target);
+  if (e.target.dataset.form === 'addnum') {
+    if (String(fd.get('phone') || '').replace(/\D/g, '').length < 10) return toast('Please enter a 10-digit number');
+    try { show((await post(`/api/drafts/${draft.id}/answer`, { add_contact: { name: draft.needs.name, phone: fd.get('phone') } })).draft); refresh(); }
+    catch (err) { toast(err.message); }
+    return;
+  }
+  const price = Number(fd.get('price'));
   if (price > 0) show((await post(`/api/drafts/${draft.id}/answer`, { price })).draft);
 });
 
@@ -300,8 +321,7 @@ document.addEventListener('click', async (e) => {
   if (b.dataset.post === 'share') {
     const file = await posterFile(canvas);
     const text = `${lastPost.share}\n\nMade with Tula: ${SITE}`;
-    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text }); } catch { return; } }
-    else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = 'tula-post.png'; a.click(); window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank'); }
+    if (!(await shareFile(file, text))) return;
     const r = await post('/api/posts/shared', { headline: lastPost.headline, channel: 'share' }); $('#sharesN').textContent = r.shares; toast('Shared');
   }
   if (b.dataset.post === 'regulars') {
@@ -311,6 +331,17 @@ document.addEventListener('click', async (e) => {
       <button class="pop ghost" data-close>Close</button>`);
   }
 });
+
+// Share an image: the phone's share sheet when it can take files, else save the image and open WhatsApp with the text.
+async function shareFile(file, text) {
+  try {
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text }); return true; }
+  } catch (err) { if (err && err.name === 'AbortError') return false; }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); } catch { /* ignore */ }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+  toast('Image saved. WhatsApp opened with the message.');
+  return true;
+}
 
 // ---------------- live updates ----------------
 const RECEIVED = { en: '{a} rupees received.', hi: '{a} रुपये मिल गए।', te: '{a} రూపాయలు వచ్చాయి.', kn: '{a} ರೂಪಾಯಿ ಬಂತು.', ta: '{a} ரூபாய் வந்தது.', bn: '{a} টাকা পাওয়া গেছে।', mr: '{a} रुपये मिळाले.' };
@@ -357,8 +388,20 @@ $('#sendAll').addEventListener('click', async () => {
 $('#invite').addEventListener('click', async () => {
   const text = `I run ${S.shop.name} by voice now. I just say the order and Tula does the bill, the khata and the WhatsApp. Any language. Try it: ${SITE}`;
   const file = await posterFile($('#inviteCanvas'), 'tula-invite.png');
-  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text }); } catch { return; } }
-  else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+  await shareFile(file, text);
+});
+// Add a customer with their WhatsApp number.
+$('#addCustomer').addEventListener('click', () => {
+  const f = (id, label, mode, ph) => `<label class="field"><span>${label}</span><input id="${id}" inputmode="${mode}" placeholder="${ph}"></label>`;
+  openSheet(`<h2 class="disp" style="margin:0;font-size:22px">Add customer</h2>${f('cName', 'Name', 'text', 'Ravi')}${f('cPhone', 'WhatsApp number', 'tel', '98765 43210')}${f('cCompany', 'Company (optional)', 'text', 'Scaler')}${f('cEmail', 'Email (optional)', 'email', 'ravi@gmail.com')}
+    <button class="pop sun" id="saveCustomer">Add</button><button class="pop ghost" data-close>Cancel</button>`);
+  $('#cName').focus();
+  $('#saveCustomer').onclick = async () => {
+    if (!$('#cName').value.trim()) return toast('Name is needed');
+    if ($('#cPhone').value.replace(/\D/g, '').length < 10) return toast('Name and a 10-digit number are needed');
+    try { await post('/api/contacts', { name: $('#cName').value, phone: $('#cPhone').value, company: $('#cCompany').value || null, email: $('#cEmail').value || null }); $('#sheet').hidden = true; toast('Customer added'); refresh(); }
+    catch (err) { toast(err.message); }
+  };
 });
 // Edit the shop.
 $('#editShop').addEventListener('click', () => {

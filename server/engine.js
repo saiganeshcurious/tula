@@ -177,6 +177,10 @@ export function resolveDraft(db, d, answer) {
     return draftFrom(db, p, d.said);
   }
   if (d.needs?.type === 'new_khata' && answer.start) return startKhata(db, d, d.needs.contact);
+  if (answer.add_contact && answer.add_contact.phone) {
+    const c = addContact(db, answer.add_contact);
+    return startKhata(db, d, c);
+  }
   if (answer.pay_now && d.kind === 'sale' && d.lines?.length && !d.missing?.length) {
     const next = keep({ ...d, mode: 'upi', account: null, company: null, needs: null, ready: true });
     next.say = sayFor(db, next);
@@ -184,6 +188,28 @@ export function resolveDraft(db, d, answer) {
     return next;
   }
   return d;
+}
+
+// A new person the owner gives credit to: into the phone book, then a khata.
+export function addContact(db, { name, phone, email = null, company = null, khata = false }) {
+  const clean = String(phone || '').replace(/[^\d+]/g, '');
+  const digits = clean.replace(/\D/g, '');
+  if (!name || digits.length < 10) throw Object.assign(new Error('Name and a 10-digit number are needed'), { status: 400 });
+  const full = clean.startsWith('+') ? clean : digits.length === 10 ? `+91${digits}` : `+${digits}`;
+  const ex = db.prepare('SELECT * FROM contacts WHERE phone = ?').get(full);
+  if (!ex) db.prepare('INSERT INTO contacts (name, phone) VALUES (?, ?)').run(String(name).trim().slice(0, 60), full);
+  if (khata || company || email) {
+    let companyId = null;
+    if (company) {
+      companyId = (db.prepare('SELECT id FROM companies WHERE lower(name) = lower(?)').get(company)
+        || { id: Number(db.prepare('INSERT INTO companies (name) VALUES (?)').run(String(company).trim()).lastInsertRowid) }).id;
+    }
+    const acct = db.prepare('SELECT * FROM accounts WHERE phone = ?').get(full);
+    if (acct) db.prepare('UPDATE accounts SET name = ?, email = COALESCE(?, email), company_id = COALESCE(?, company_id) WHERE id = ?').run(String(name).trim(), email || null, companyId, acct.id);
+    else db.prepare('INSERT INTO accounts (name, phone, company_id, email, lang, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(String(name).trim(), full, companyId, email || null, 'en', now());
+  }
+  events.emit('event', { type: 'contacts_changed' });
+  return { name: String(name).trim(), phone: full };
 }
 
 function startKhata(db, d, contact) {

@@ -6,5 +6,6 @@ RUN npm ci --omit=dev
 COPY server ./server
 COPY web ./web
 COPY tests ./tests
+COPY media ./media
 EXPOSE 3000
 CMD ["node", "server/index.js"]

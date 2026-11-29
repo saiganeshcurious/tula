@@ -132,6 +132,11 @@ async function api(req, res, path) {
     return send(res, 200, E.paymentAlert(db, { amount, payer_name: 'Demo customer', source_app: 'demo', reference: `demo-${Date.now()}` }));
   }
 
+  if (path === '/api/contacts' && m === 'POST') {
+    const b = await jsonBody(req);
+    const c = E.addContact(db, { ...b, khata: true });
+    return send(res, 200, { contact: c, people: E.khataList(db) });
+  }
   if (path === '/api/khata' && m === 'GET') return send(res, 200, { people: E.khataList(db), companies: E.companyList(db) });
   if ((mm = path.match(/^\/api\/statement\/(person|company)\/(\d+)$/))) return send(res, 200, E.statement(db, mm[1], Number(mm[2]), baseUrl(req)));
   if (path === '/api/statements' && m === 'GET') {
@@ -203,10 +208,22 @@ async function payPage(res, token) {
   return send(res, 200, html, 'text/html; charset=utf-8');
 }
 
+async function sharePage(res, req) {
+  const imgs = ['tula-invite-card.png', 'tula-poster-offer-telugu.png', 'tula-poster-rok.png', 'tula-poster-rakhi.png', 'tula-poster-diwali.png', 'tula-screen-01-home.png', 'tula-screen-02-bill.png', 'tula-screen-03-khata.png', 'tula-screen-07-profile.png'];
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tula · share</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap"><link rel="stylesheet" href="/style.css"></head>
+<body><main class="page" style="padding-top:8px"><header class="pagehead"><h1>Tula, to share</h1><p>Tap an image to open it full size, then long-press to save or share on WhatsApp.</p></header>
+<p><a class="pop go" style="width:100%" href="https://wa.me/?text=${encodeURIComponent('Tula: say the order, it does the bill, the khata and the WhatsApp. Any Indian language. Try it: ' + baseUrl(req))}">Send the Tula link on WhatsApp</a></p>
+<div class="menugrid" style="grid-template-columns:1fr">${imgs.map((f) => `<a href="/media/${f}" target="_blank" rel="noopener"><img src="/media/${f}" alt="${f.replace(/tula-|\.png/g, '').replace(/-/g, ' ')}" style="width:100%;border-radius:18px;display:block;box-shadow:var(--shadow)"></a>`).join('')}</div></main></body></html>`;
+  return send(res, 200, html, 'text/html; charset=utf-8');
+}
+
 async function file(res, path) {
   let p = path === '/' ? '/index.html' : path;
   if (p === '/customer') p = '/customer.html';
   if (p === '/tested') p = '/tested.html';
+  const media = path.match(/^\/media\/([\w.-]+\.png)$/);
+  if (media) { try { res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' }); return res.end(await readFile(join(ROOT, 'media', media[1]))); } catch { return send(res, 404, 'Not found', 'text/plain'); } }
   const full = normalize(join(WEB, p));
   if (!full.startsWith(WEB)) return send(res, 403, 'no', 'text/plain');
   try {
@@ -221,6 +238,7 @@ createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
   try {
     if (path.startsWith('/api/')) return await api(req, res, path);
+    if (path === '/share') return await sharePage(res, req);
     const pm = path.match(/^\/pay\/(\w+)$/);
     if (pm) return await payPage(res, pm[1]);
     return await file(res, path);
