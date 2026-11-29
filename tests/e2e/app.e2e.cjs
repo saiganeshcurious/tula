@@ -294,7 +294,11 @@ process.on('unhandledRejection', (e) => { console.log('unhandled:', String(e && 
     let left = 1;
     for (let i = 0; i < 20 && left; i++) { left = (await api('/api/alerts/unmatched')).json.alerts.filter((a) => /e2e-inbox/.test(a.reference || '')).length; if (left) await o.waitForTimeout(300); }
     assert.equal(left, 0, 'both inbox payments sorted');
-    await cleanup();
+    // Clear anything else still waiting (earlier test payments): the inbox closes itself when empty.
+    for (let i = 0; i < 10 && !(await o.$eval('#sheet', (el) => el.hidden)); i++) {
+      const x = await o.$('#sheet [data-ignore]'); if (!x) break; await x.click(); await o.waitForTimeout(500);
+    }
+    await o.waitForFunction(() => document.querySelector('#sheet').hidden && document.querySelector('#inboxChip').hidden, null, { timeout: 8000 });
   });
 
   await step('payments: owner marks a waiting bill paid by UPI by hand', async () => {
