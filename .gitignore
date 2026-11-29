@@ -2,3 +2,9 @@ node_modules
 data
 .env
 tests/results/raw
+android/keystore.properties
+android/*.jks
+android/.gradle
+android/build
+android/app/build
+android/local.properties
