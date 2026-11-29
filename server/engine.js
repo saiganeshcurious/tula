@@ -366,8 +366,11 @@ export function assignAlert(db, alertId, how) {
 export function choosePayment(db, alertId, entryId) {
   const al = db.prepare('SELECT * FROM alerts WHERE id = ?').get(alertId);
   if (!al) throw Object.assign(new Error('no such alert'), { status: 404 });
+  if (al.result !== 'choose') throw Object.assign(new Error('already sorted'), { status: 409 });
   const entry = markPaid(db, entryId, 'upi', al.reference);
+  if (!entry || entry.status !== 'paid') throw Object.assign(new Error('that bill is not waiting'), { status: 409 });
   db.prepare("UPDATE alerts SET result = 'matched', entry_id = ? WHERE id = ?").run(entryId, alertId);
+  events.emit('event', { type: 'alert_sorted', alert_id: alertId });
   return { result: 'matched', entry, say: say('received', entry.lang, { amount: entry.total }) };
 }
 

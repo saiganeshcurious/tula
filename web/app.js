@@ -404,6 +404,8 @@ es.onmessage = (ev) => {
     card.hidden = true; openBill = null;
   }
   if (e.type === 'payment_choose') chooseSheet(e);
+  // Sorted somewhere else (another phone, the inbox): close a stale "which bill?" question.
+  if (e.type === 'alert_sorted' && $('#sheetBody').querySelector(`[data-choose^="${e.alert_id}:"]`)) $('#sheet').hidden = true;
   if (e.type === 'payment_unmatched') { toast(t('bill.received', { n: inr(e.amount) })); if (!alertsOn()) speak((RECEIVED[lang()] || RECEIVED.en).replace('{a}', inr(e.amount)), lang()); }
   if (e.type === 'khata_paid' && !draft) toast(`${e.entry.customer} paid ₹${inr(e.entry.total)}`);
   refresh();
@@ -432,7 +434,7 @@ function pickPersonSheet(alertId) {
 }
 document.addEventListener('click', async (e) => {
   const c = e.target.closest('[data-choose]');
-  if (c) { const [alertId, entryId] = c.dataset.choose.split(':').map(Number); await post('/api/payments/choose', { alert_id: alertId, entry_id: entryId }); $('#sheet').hidden = true; return; }
+  if (c) { const [alertId, entryId] = c.dataset.choose.split(':').map(Number); try { await post('/api/payments/choose', { alert_id: alertId, entry_id: entryId }); } catch (err) { toast(err.message); } $('#sheet').hidden = true; return refresh(); }
   const a = e.target.closest('[data-assign]');
   if (a) {
     const id = a.dataset.assign;

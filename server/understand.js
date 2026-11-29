@@ -32,7 +32,7 @@ Rules:
 - intent "sale": items were ordered. "payment": a customer paid back money they owed (e.g. "Ravi paid 500", "Ravi ne 500 diye", "Ravi 500 ichadu", "Ravi 500 kottaru"). "question": the owner asks about money. "undo": cancel or undo the last entry. Otherwise "unknown".
 - customer: the person's name if one is said, exactly as said, in English letters (e.g. "Sai", "Ravi", "Lakshmi"). Else null.
 - company: a company or office name if said (e.g. "Scaler", "Swiggy"). Else null.
-- items: each item with qty as a number. Use the menu name below when it is clearly the same dish, else the item name as said in English letters. Number words in any language become digits (ek/oka/ondu/onnu=1, do/rendu/eradu=2, teen/moodu/mooru=3, dedh=1.5, aadha=0.5).
+- items: each item with qty as a number. Use the menu name below ONLY when it is the very same dish (spelling or language differences only). If any word of the dish differs, keep the name exactly as said, in English letters: "mango lassi" is NOT "sweet lassi", "egg biryani" is NOT "veg biryani", "plain dosa" is NOT "masala dosa"; Tula will ask the owner the price. Number words in any language become digits (ek/oka/ondu/onnu=1, do/rendu/eradu=2, teen/moodu/mooru=3, dedh=1.5, aadha=0.5).
 - mode for a sale: "khata" if it should go on credit (khata, udhaar, udhar, hisab, tab, credit, "likh lo", "baad mein", raasko, raayi, bareyiri, kanakku, lekka). "cash" if cash is said. "upi" if UPI, GPay, PhonePe or scan is said. Else null.
 - cash_given: if the owner says how much cash was handed over (e.g. "hundred diya", "500 note"), that number. Else null.
 - amount and method: only for intent "payment" (method "upi" or "cash", null if not said).

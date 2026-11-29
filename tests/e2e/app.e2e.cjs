@@ -263,9 +263,11 @@ process.on('unhandledRejection', (e) => { console.log('unhandled:', String(e && 
     r = await api('/api/payments/alert', { amount: 25, reference: 'e2e-2' }); assert.equal(r.json.result, 'choose');
     const ch = await api('/api/payments/choose', { alert_id: r.json.alert_id, entry_id: r.json.options[0].id }); assert.equal(ch.json.result, 'matched');
     r = await api('/api/payments/alert', { amount: 9999, reference: 'e2e-3' }); assert.equal(r.json.result, 'unmatched');
+    await o.waitForTimeout(500); await cleanup();
   });
 
   await step('payments: two same-amount bills ask "which one?" on screen', async () => {
+    await cleanup(); await tab('counter');
     await tab('counter');
     const mk = async () => { const d = await api('/api/parse', { text: '1 lemon soda' }); return (await api('/api/entries', { draft_id: d.json.draft.id })).json.entry; };
     await mk(); await mk();
@@ -276,6 +278,7 @@ process.on('unhandledRejection', (e) => { console.log('unhandled:', String(e && 
   });
 
   await step('payments: money without a bill lands in the inbox and can be sorted', async () => {
+    await cleanup(); await tab('counter');
     await api('/api/payments/alert', { amount: 777, reference: 'e2e-inbox-1', payer_name: 'Ravi' });
     await api('/api/payments/alert', { amount: 888, reference: 'e2e-inbox-2' });
     await o.waitForSelector('#inboxChip:not([hidden])');
@@ -292,6 +295,7 @@ process.on('unhandledRejection', (e) => { console.log('unhandled:', String(e && 
   });
 
   await step('payments: owner marks a waiting bill paid by UPI by hand', async () => {
+    await cleanup(); await tab('counter');
     await typeOrder('1 water bottle');
     await o.click('#card [data-act=save]');
     await o.waitForSelector('#card [data-act=upipaid]');
@@ -301,6 +305,7 @@ process.on('unhandledRejection', (e) => { console.log('unhandled:', String(e && 
   });
 
   await step('language: switch to Telugu and back', async () => {
+    await cleanup(); await tab('counter');
     await tab('more');
     await o.click('#langRow');
     await o.click('#sheet [data-lang="te"]');
