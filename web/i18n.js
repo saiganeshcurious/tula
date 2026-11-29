@@ -72,7 +72,7 @@ export const EN = {
   'profile.language': 'Language', 'profile.languageAuto': 'Auto: {state}', 'profile.customerScreen': 'Customer screen',
   'profile.howWell': 'How well Tula hears', 'profile.how': 'How Tula works', 'profile.images': 'Images to share',
   'profile.messages': 'Messages', 'profile.shopName': 'Shop name', 'profile.yourName': 'Your name', 'profile.upi': 'UPI ID',
-  'profile.save': 'Save', 'profile.payStraight': 'Money goes straight to your UPI', 'profile.payStraightSub': 'No gateway, no cut. Tula only notices when it lands.',
+  'profile.save': 'Save', 'profile.scanQr': 'Scan your shop’s UPI QR', 'profile.qrFound': 'UPI ID found: {id}', 'profile.qrBad': 'That is not a UPI QR. Try the QR your payment app gave you.', 'profile.qrHow': 'One time: scan your shop QR. Tula puts the amount in it for every bill.', 'profile.payStraight': 'Money goes straight to your UPI', 'profile.payStraightSub': 'No gateway, no cut. Tula only notices when it lands.',
   'profile.paidItself': 'Paid shows by itself', 'profile.paidItselfSub': 'The Tula app reads your payment app’s “received” alert and says it aloud, like a soundbox. Same amount twice, it asks. A screenshot never counts.',
   'profile.alertsOn': 'Payment alerts are on', 'profile.alertsOff': 'Turn on payment alerts', 'profile.getApp': 'Get the Tula app',
   'intro.title': 'Say it. Tula counts.', 'intro.s1': 'Say the order', 'intro.s1b': 'Bill and UPI QR. Paid shows green.',

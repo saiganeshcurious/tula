@@ -72,6 +72,7 @@ async function refresh() {
   $('#alertChip').classList.toggle('on', on);
   $('#inboxChip').hidden = !S.unmatched;
   $('#inboxChip').textContent = t('home.unmatched', { n: S.unmatched });
+  $('#upiCard').innerHTML = `<div class="info"><span class="ii">₹</span><div><b>${t('profile.upi')}: ${esc(S.shop.upi_id)}</b><p>${t('profile.qrHow')}</p><button class="pop sm" data-scanqr type="button" style="margin-top:8px">📷 ${t('profile.scanQr')}</button></div></div>`;
   $('#alertsCard').innerHTML = NATIVE
     ? (on ? `<div class="info"><span class="ii">✓</span><div><b>${t('profile.alertsOn')}</b><p>${t('profile.paidItselfSub')}</p></div></div>` : `<button class="pop sun" data-alerts>${t('profile.alertsOff')}</button>`)
     : `<a class="pop sun" href="/download">${t('profile.getApp')}</a>`;
@@ -504,11 +505,52 @@ $('#addCustomer').addEventListener('click', () => {
     catch (err) { toast(err.message); }
   };
 });
+// One-time setup: read the shop's own UPI ID from the QR their payment app gave them.
+// Tula then puts the exact amount into a QR for every bill; the money goes straight to that UPI ID.
+function loadJsQR() {
+  if (window.jsQR) return Promise.resolve(window.jsQR);
+  return new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/vendor/jsQR.js'; sc.onload = () => ok(window.jsQR); sc.onerror = no; document.head.appendChild(sc); });
+}
+export function upiFromQr(text) {
+  const m = String(text || '').trim().match(/^upi:\/\/pay\?(.*)$/i);
+  if (!m) return null;
+  const q = new URLSearchParams(m[1]);
+  const get = (k) => { for (const [key, v] of q) if (key.toLowerCase() === k) return v; return null; };
+  const pa = get('pa');
+  return pa && /^[\w.\-]{2,}@[\w.\-]{2,}$/.test(pa) ? { id: pa, name: get('pn') } : null;
+}
+async function scanShopQr(onFound) {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = 'image/*'; input.capture = 'environment';
+  input.onchange = async () => {
+    const f = input.files?.[0]; if (!f) return;
+    try {
+      const jsQR = await loadJsQR();
+      const img = await createImageBitmap(f);
+      const scale = Math.min(1, 1400 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+      const code = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+      const upi = code && upiFromQr(code.data);
+      if (!upi) return toast(t('profile.qrBad'));
+      onFound(upi);
+    } catch { toast(t('profile.qrBad')); }
+  };
+  input.click();
+}
+async function saveUpi(upi) {
+  await api('/api/shop', { method: 'PATCH', body: JSON.stringify({ upi_id: upi.id }) });
+  toast(t('profile.qrFound', { id: upi.id })); refresh();
+}
+document.addEventListener('click', (e) => { if (e.target.closest('[data-scanqr]')) scanShopQr(saveUpi); });
+
 // Edit the shop.
 $('#editShop').addEventListener('click', () => {
   const f = (id, label, v, mode = 'text') => `<label class="field"><span>${label}</span><input id="${id}" value="${esc(v || '')}" inputmode="${mode}"></label>`;
   openSheet(`<h2 class="disp" style="margin:0;font-size:22px">${t('profile.title')}</h2>${f('eName', t('profile.shopName'), S.shop.name)}${f('eOwner', t('profile.yourName'), S.shop.owner)}${f('eUpi', t('profile.upi'), S.shop.upi_id, 'email')}${f('ePhone', t('khata.phone'), S.shop.phone, 'tel')}
+    <button class="pop ghost sm" id="scanInEdit" type="button">📷 ${t('profile.scanQr')}</button>
     <button class="pop sun" id="saveShop">${t('profile.save')}</button><button class="pop ghost" data-close>${t('khata.cancel')}</button>`);
+  $('#scanInEdit').onclick = () => scanShopQr((upi) => { $('#eUpi').value = upi.id; if (upi.name && !$('#eName').value.trim()) $('#eName').value = upi.name; toast(t('profile.qrFound', { id: upi.id })); });
   $('#saveShop').onclick = async () => { await api('/api/shop', { method: 'PATCH', body: JSON.stringify({ name: $('#eName').value, owner: $('#eOwner').value, upi_id: $('#eUpi').value, phone: $('#ePhone').value }) }); $('#sheet').hidden = true; toast(t('toast.saved')); refresh(); };
 });
 
