@@ -35,6 +35,9 @@ class MainActivity : Activity() {
     @Volatile var serverUrl: String = ""
         private set
 
+    /** Address of the page now in the main frame; the JS bridge only answers while this is the Tula server. */
+    @Volatile private var pageUrl: String = ""
+
     private var pageFailed = false
     private var pendingMic: PermissionRequest? = null
     private var pendingGeo: Pair<String, GeolocationPermissions.Callback>? = null
@@ -43,6 +46,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        Speaker.acquire(this)
         web = findViewById(R.id.web)
         splash = findViewById(R.id.splash)
         offline = findViewById(R.id.offline)
@@ -84,6 +88,7 @@ class MainActivity : Activity() {
             javaScriptCanOpenWindowsAutomatically = true
             setGeolocationEnabled(true)
             allowFileAccess = false
+            allowContentAccess = false
             userAgentString = "$userAgentString TulaAndroid/${BuildConfig.VERSION_NAME}"
         }
         web.addJavascriptInterface(TulaBridge(this), "TulaAndroid")
@@ -99,15 +104,24 @@ class MainActivity : Activity() {
     }
 
     private fun isOurs(uri: Uri): Boolean {
-        val host = Uri.parse(serverUrl).host ?: return false
-        return (uri.scheme == "https" || uri.scheme == "http") && uri.host.equals(host, ignoreCase = true)
+        val server = Uri.parse(serverUrl)
+        val host = server.host ?: return false
+        return uri.scheme.equals(server.scheme, ignoreCase = true) &&
+            uri.host.equals(host, ignoreCase = true) && uri.port == server.port
     }
 
-    /** True when the link was handled outside the page. */
+    private fun isOurs(url: String?): Boolean = !url.isNullOrBlank() && isOurs(Uri.parse(url))
+
+    /** For TulaBridge: true only while the main frame shows the Tula server's own page. */
+    fun bridgeAllowed(): Boolean = isOurs(pageUrl)
+
+    /** True when the link was handled outside the page (or blocked). */
     fun route(url: String): Boolean {
         val uri = Uri.parse(url)
         when (uri.scheme?.lowercase()) {
-            null, "about", "blob", "data", "javascript", "file" -> return false
+            null, "about", "blob", "javascript" -> return false
+            // Never let the page open local files, content providers or data: documents in the app's WebView.
+            "file", "content", "data" -> return true
         }
         if (isOurs(uri)) return false
         openOutside(url)
@@ -124,6 +138,7 @@ class MainActivity : Activity() {
                     startActivity(intent)
                 } catch (e: ActivityNotFoundException) {
                     val fallback = intent.getStringExtra("browser_fallback_url")
+                        ?.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
                     if (fallback != null) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallback))) else throw e
                 }
                 return
@@ -165,11 +180,20 @@ class MainActivity : Activity() {
     }
 
     private inner class PageClient : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-            route(request.url.toString())
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val url = request.url.toString()
+            // A frame inside the page never launches other apps; it may only stay on the Tula server.
+            if (!request.isForMainFrame) return !isOurs(request.url) && !url.startsWith("about:")
+            return route(url)
+        }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            pageUrl = url.orEmpty()
             pageFailed = false
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+            pageUrl = url.orEmpty()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -192,7 +216,9 @@ class MainActivity : Activity() {
     private inner class ChromeClient : WebChromeClient() {
         override fun onPermissionRequest(request: PermissionRequest) {
             runOnUiThread {
-                if (!request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) { request.deny(); return@runOnUiThread }
+                if (!isOurs(request.origin) || !request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                    request.deny(); return@runOnUiThread
+                }
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                     request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
                 } else {
@@ -208,6 +234,8 @@ class MainActivity : Activity() {
         }
 
         override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+            if (!isOurs(origin)) { callback.invoke(origin, false, false); return }
+            pendingGeo?.let { (o, cb) -> cb.invoke(o, false, false) }
             if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                 callback.invoke(origin, true, false)
             } else {
@@ -270,7 +298,10 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        pendingMic?.deny(); pendingMic = null
+        web.removeJavascriptInterface("TulaAndroid")
         web.destroy()
+        Speaker.release()
         super.onDestroy()
     }
 

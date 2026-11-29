@@ -14,16 +14,18 @@ import java.io.File
 class TulaBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
-    fun isAlertsEnabled(): Boolean =
+    fun isAlertsEnabled(): Boolean = activity.bridgeAllowed() &&
         NotificationManagerCompat.getEnabledListenerPackages(activity).contains(activity.packageName)
 
     @JavascriptInterface
     fun openAlertSettings() {
+        if (!activity.bridgeAllowed()) return
         activity.runOnUiThread { activity.openAlertSettings() }
     }
 
     @JavascriptInterface
     fun shareImage(base64Png: String, text: String, fileName: String) {
+        if (!activity.bridgeAllowed()) return
         try {
             val bytes = Base64.decode(base64Png.substringAfter("base64,"), Base64.DEFAULT)
             val dir = File(activity.cacheDir, "share").apply { mkdirs() }
@@ -48,13 +50,15 @@ class TulaBridge(private val activity: MainActivity) {
     }
 
     @JavascriptInterface
-    fun speak(text: String, lang: String) = Speaker.speak(activity, text, lang)
+    fun speak(text: String, lang: String) {
+        if (activity.bridgeAllowed()) Speaker.speak(activity, text, lang)
+    }
 
     @JavascriptInterface
     fun appVersion(): String = BuildConfig.VERSION_NAME
 
     @JavascriptInterface
-    fun serverUrl(): String = activity.serverUrl
+    fun serverUrl(): String = if (activity.bridgeAllowed()) activity.serverUrl else ""
 
     companion object {
         fun alertSettingsIntent() = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)

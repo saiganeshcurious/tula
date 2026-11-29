@@ -10,6 +10,7 @@ import java.net.URL
 import java.time.Instant
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * The soundbox. Watches posted notifications, keeps only "money received" alerts, sends just that alert
@@ -39,7 +40,7 @@ class TulaPaymentListener : NotificationListenerService() {
             .put("posted_at", Instant.ofEpochMilli(n.postTime).toString())
             .put("lang", Locale.getDefault().language.take(2))
             .toString()
-        worker.execute { deliver(body) }
+        try { worker.execute { deliver(body) } } catch (_: RejectedExecutionException) { /* service is stopping */ }
     }
 
     private fun deliver(body: String) {
@@ -74,8 +75,14 @@ class TulaPaymentListener : NotificationListenerService() {
         }
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        Speaker.acquire(this)
+    }
+
     override fun onDestroy() {
         worker.shutdown()
+        Speaker.release()
         super.onDestroy()
     }
 
