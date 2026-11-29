@@ -45,14 +45,32 @@ export function similarity(a, b) {
 }
 
 // Best menu item for a spoken item name. Returns {item, score} or null.
+// Every word the owner said must match a word of the dish (spelling slips allowed inside a word),
+// so "egg biryani" never becomes "veg biryani" and "chicken burrito" never becomes "chicken biryani".
+const UNIT_WORDS = new Set(['plate', 'plates', 'glass', 'glasses', 'cup', 'cups', 'piece', 'pieces', 'pc', 'pcs', 'bottle', 'bottles', 'can', 'cans', 'packet', 'packets', 'kg', 'kilo', 'kilos', 'litre', 'liter', 'litres', 'ltr', 'full', 'one', 'a']);
+const words = (s) => norm(s).split(' ').filter((w) => w && !UNIT_WORDS.has(w) && !/^\d+([.,]\d+)?$/.test(w) && !Object.hasOwn(NUM, w));
+const singular = (w) => (w.length > 4 && w.endsWith('s') ? w.slice(0, -1) : w);
+function nameScore(spoken, name) {
+  const sw = words(spoken), nw = words(name);
+  if (!sw.length || !nw.length) return 0;
+  if (sw.join(' ') === nw.join(' ')) return 1;
+  if (sw.length === 1 && nw.length === 1) return similarity(sw[0], nw[0]);
+  let worst = 1;
+  for (const w of sw) {
+    let best = 0;
+    for (const n of nw) best = Math.max(best, w.length <= 3 || n.length <= 3 ? (fold(w) === fold(n) ? 1 : 0) : similarity(singular(w), singular(n)));
+    worst = Math.min(worst, best);
+  }
+  if (worst < 0.8) return 0;
+  // Words of the dish the owner did not say make it a weaker match (but "burrito" for "habanero burrito" is fine via aliases).
+  const extra = nw.length - sw.length;
+  return worst - (extra > 0 ? 0.3 * extra : 0);
+}
 export function matchItem(items, spoken) {
   let best = null;
   for (const it of items) {
-    const names = [it.name, ...it.aliases];
-    for (const n of names) {
-      let s = similarity(spoken, n);
-      // "burrito" alone should land on the house burrito, not fail.
-      if (norm(n) === norm(spoken)) s = 1;
+    for (const n of [it.name, ...it.aliases]) {
+      const s = nameScore(spoken, n);
       if (!best || s > best.score) best = { item: it, score: s };
     }
   }

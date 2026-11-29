@@ -313,7 +313,9 @@ export function paymentAlert(db, a) {
   }
   if (open.length > 1) {
     const r = log('choose');
-    return { result: 'choose', alert_id: Number(r.lastInsertRowid), options: open.map((o) => getEntry(db, o.id)) };
+    const out = { result: 'choose', alert_id: Number(r.lastInsertRowid), amount, options: open.map((o) => getEntry(db, o.id)), say: say('received', 'en', { amount }) };
+    events.emit('event', { type: 'payment_choose', alert_id: out.alert_id, amount, options: out.options });
+    return out;
   }
   // A khata customer paying from their pay link.
   const link = db.prepare('SELECT * FROM pay_links WHERE amount = ? AND used_at IS NULL ORDER BY created_at DESC').all(amount);
@@ -324,9 +326,41 @@ export function paymentAlert(db, a) {
     log('matched', res.entry.id);
     return { result: 'matched', entry: res.entry, balance: res.balance, say: say('repaid', acct.lang, { name: first(acct.name), amount, balance: res.balance }) };
   }
-  log('unmatched');
-  events.emit('event', { type: 'payment_unmatched', amount, payer_name: a.payer_name || null });
+  const r = log('unmatched');
+  events.emit('event', { type: 'payment_unmatched', alert_id: Number(r.lastInsertRowid), amount, payer_name: a.payer_name || null });
   return { result: 'unmatched', say: say('received', 'en', { amount }) };
+}
+
+// Payments that came in without a matching bill, newest first.
+export function unmatched(db) {
+  return db.prepare("SELECT * FROM alerts WHERE result IN ('unmatched', 'choose') ORDER BY id DESC LIMIT 30").all();
+}
+
+// The owner says what an unmatched payment was: a waiting bill, a khata repayment, a new sale, or nothing.
+export function assignAlert(db, alertId, how) {
+  const al = db.prepare('SELECT * FROM alerts WHERE id = ?').get(alertId);
+  if (!al) throw Object.assign(new Error('no such payment'), { status: 404 });
+  if (!['unmatched', 'choose'].includes(al.result)) throw Object.assign(new Error('already sorted'), { status: 409 });
+  let entry = null;
+  if (how.entry_id) {
+    entry = markPaid(db, Number(how.entry_id), 'upi', al.reference);
+    if (!entry || entry.status !== 'paid') throw Object.assign(new Error('that bill is not waiting'), { status: 409 });
+  } else if (how.account_id) {
+    const acct = db.prepare('SELECT * FROM accounts WHERE id = ?').get(Number(how.account_id));
+    if (!acct) throw Object.assign(new Error('no such customer'), { status: 404 });
+    entry = savePayment(db, acct.id, al.amount, 'upi', acct.lang, '', al.reference).entry;
+  } else if (how.sale) {
+    const ts = now();
+    const r = db.prepare(`INSERT INTO entries (ts, kind, mode, status, items, total, said, lang, paid_at, paid_via, pay_ref)
+      VALUES (?, 'sale', 'upi', 'paid', '[]', ?, '', 'en', ?, 'upi', ?)`).run(ts, al.amount, ts, al.reference);
+    entry = getEntry(db, Number(r.lastInsertRowid));
+    events.emit('event', { type: 'bill_paid', entry });
+  } else if (!how.ignore) {
+    throw Object.assign(new Error('say what this payment was'), { status: 400 });
+  }
+  db.prepare('UPDATE alerts SET result = ?, entry_id = ? WHERE id = ?').run(how.ignore ? 'ignored' : 'assigned', entry ? entry.id : null, alertId);
+  events.emit('event', { type: 'alert_sorted', alert_id: alertId });
+  return { ok: true, entry };
 }
 
 export function choosePayment(db, alertId, entryId) {

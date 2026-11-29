@@ -167,7 +167,7 @@ export function ruleParse(line, ctx) {
   let rest = t;
   const firstChunk = line.split(/[,،]/)[0];
   const firstWord = t.split(' ')[0];
-  if (line.includes(',') && !/\d/.test(firstChunk) && firstChunk.trim().split(/\s+/).length <= 3 && !matchItem(ctx.items, firstChunk)) {
+  if (line.includes(',') && !/\d/.test(firstChunk) && wordToNumber(norm(firstChunk).split(' ')[0]) === null && firstChunk.trim().split(/\s+/).length <= 3 && !matchItem(ctx.items, firstChunk)) {
     base.customer = firstChunk.trim();
     rest = norm(line.slice(firstChunk.length + 1));
   } else if (matchPeople(people, firstWord, 0.85).length && !matchItem(ctx.items, firstWord)) {

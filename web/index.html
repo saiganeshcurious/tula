@@ -28,42 +28,43 @@
       <canvas id="wave" aria-hidden="true"></canvas>
       <span class="face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5a7 7 0 0 0 14 0"/><path d="M12 17.5v4"/></svg></span>
     </button>
-    <p class="say-hint" id="sayHint">Tap and say the order</p>
+    <p class="say-hint" id="sayHint" data-i18n="home.tap">Tap and say the order</p>
     <p class="example" id="example">“ek chai, ek samosa”</p>
+    <div class="chips2"><button class="chip2" id="alertChip" type="button" hidden></button><button class="chip2 warn" id="inboxChip" type="button" hidden></button></div>
   </div>
   <div class="foot">
-    <div class="today"><span>Today</span><b class="num" id="sCollected">₹0</b><span class="dot">·</span><span>Khata</span><b class="num due" id="sDue">₹0</b></div>
-    <button class="linkbtn" type="button" id="showType">Type instead</button>
+    <div class="today"><span data-i18n="home.today">Today</span><b class="num" id="sCollected">₹0</b><span class="dot">·</span><span data-i18n="home.khata">Khata</span><b class="num due" id="sDue">₹0</b></div>
+    <button class="linkbtn" type="button" id="showType" data-i18n="home.typeInstead">Type instead</button>
     <form class="type" id="typeForm" autocomplete="off" hidden>
       <label for="typeIn" hidden>Type the order</label>
       <input id="typeIn" placeholder="Sai, one burrito, khata" enterkeyhint="send">
-      <button class="pop sun sm" type="submit">Go</button>
+      <button class="pop sun sm" type="submit" data-i18n="home.go">Go</button>
     </form>
-    <div class="banner" id="keyBanner" hidden>Voice is off on this copy. Type the order; it works the same way.</div>
+    <div class="banner" id="keyBanner" hidden data-i18n="home.voiceOff">Voice is off on this copy. Type the order; it works the same way.</div>
   </div>
 </section>
 
 <!-- KHATA -->
 <section class="tab page" id="tab-khata" hidden>
-  <header class="pagehead"><h1>Khata</h1><p>Who owes Srinu Stores. Every entry reaches them on WhatsApp.</p></header>
-  <div class="hero due"><span class="label">Total due</span><b class="num" id="kTotal">₹0</b><button class="pop sun" id="sendAll" type="button">Send month-end bills</button><button class="pop ghost" id="addCustomer" type="button">＋ Add customer</button></div>
-  <div class="section"><h2>Companies</h2><div class="list" id="companies"></div></div>
-  <div class="section"><h2>People</h2><div class="list" id="people"></div></div>
-  <div class="section"><h2>Recent</h2><div class="list" id="recent"></div></div>
+  <header class="pagehead"><h1 data-i18n="khata.title">Khata</h1><p id="khataLead"></p></header>
+  <div class="hero due"><span class="label" data-i18n="khata.totalDue">Total due</span><b class="num" id="kTotal">₹0</b><button class="pop sun" id="sendAll" type="button" data-i18n="khata.sendAll">Send month-end bills</button><button class="pop ghost" id="addCustomer" type="button" data-i18n="khata.add">＋ Add customer</button></div>
+  <div class="section"><h2 data-i18n="khata.companies">Companies</h2><div class="list" id="companies"></div></div>
+  <div class="section"><h2 data-i18n="khata.people">People</h2><div class="list" id="people"></div></div>
+  <div class="section"><h2 data-i18n="khata.recent">Recent</h2><div class="list" id="recent"></div></div>
 </section>
 
 <!-- OFFERS -->
 <section class="tab page" id="tab-posts" hidden>
-  <header class="pagehead"><h1>Offers</h1><p>Say an offer or a festival wish. Tula makes the poster in your language.</p></header>
-  <button class="voicebtn" data-voice="post" type="button"><span class="vm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span><b>Say an offer</b><small>“Dodla milk 15% off, share”</small></span></button>
+  <header class="pagehead"><h1 data-i18n="offers.title">Offers</h1><p data-i18n="offers.lead">Say an offer or a festival wish. Tula makes the poster in your language.</p></header>
+  <button class="voicebtn" data-voice="post" type="button"><span class="vm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span><b data-i18n="offers.say">Say an offer</b><small>“Dodla milk 15% off, share”</small></span></button>
   <div class="section">
-    <p class="label">Or tap one</p>
+    <p class="label" data-i18n="offers.orTap">Or tap one</p>
     <div class="chips" id="postTries">
       <button type="button">Dodla dairy lo 15 percent off, andariki share cheyyi</button>
       <button type="button">ROK milk launched, share</button>
       <button type="button">Rakhi available from 50 rupees</button>
     </div>
-    <p class="label">Festivals coming up</p>
+    <p class="label" data-i18n="offers.festivals">Festivals coming up</p>
     <div class="chips" id="festivals">
       <button type="button" data-say="Merry Christmas wish to all customers">🎄 Christmas</button>
       <button type="button" data-say="Happy New Year wish to all customers">✨ New Year</button>
@@ -71,52 +72,54 @@
     </div>
   </div>
   <div id="postOut" class="postwrap section" hidden></div>
-  <div class="loop"><span class="v num" id="sharesN">0</span><div><b>posters shared</b><div class="small">Each one shows your shop and “Made with Tula”.</div></div></div>
+  <div class="loop"><span class="v num" id="sharesN">0</span><div><b data-i18n="offers.shared">posters shared</b><div class="small" data-i18n="offers.sharedSub">Each one shows your shop and “Made with Tula”.</div></div></div>
 </section>
 
 <!-- PROFILE -->
 <section class="tab page" id="tab-more" hidden>
-  <header class="pagehead"><h1>Profile</h1></header>
+  <header class="pagehead"><h1 data-i18n="profile.title">Profile</h1></header>
   <div class="profile">
     <span class="bigav" id="pAv">SS</span>
     <div><b id="pName">Srinu Stores</b><div class="sub" id="pMeta">Srinu · +91 90000 00100</div><div class="sub" id="pUpi">srinustores@upi</div></div>
-    <button class="pop ghost sm" id="editShop" type="button">Edit</button>
+    <button class="pop ghost sm" id="editShop" type="button" data-i18n="profile.edit">Edit</button>
   </div>
 
+  <button class="row plain" id="langRow" type="button" style="margin-top:12px"><div><b data-i18n="profile.language">Language</b><div class="sub" id="langNow"></div></div><span>›</span></button>
   <div class="section">
-    <h2>Menu</h2>
-    <button class="voicebtn" data-voice="menu" type="button"><span class="vm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span><b>Add items by voice</b><small>“burrito 180, chai 15, samosa 20”</small></span></button>
+    <h2 data-i18n="profile.menu">Menu</h2>
+    <button class="voicebtn" data-voice="menu" type="button"><span class="vm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span><b data-i18n="profile.addVoice">Add items by voice</b><small>“burrito 180, chai 15, samosa 20”</small></span></button>
     <div class="menugrid" id="menu"></div>
   </div>
 
   <div class="section">
-    <h2>Payments</h2>
-    <div class="info"><span class="ii">₹</span><div><b>Money goes straight to your UPI</b><p>No gateway, no cut. Tula only notices when it lands.</p></div></div>
-    <div class="info"><span class="ii">✓</span><div><b>Paid shows by itself</b><p>The Tula Android app reads your payment app’s “received” alert and matches it to the bill. Same amount twice, it asks you. A screenshot never counts.</p></div></div>
+    <h2 data-i18n="profile.payments">Payments</h2>
+    <div id="alertsCard"></div>
+    <div class="info"><span class="ii">₹</span><div><b data-i18n="profile.payStraight">Money goes straight to your UPI</b><p data-i18n="profile.payStraightSub">No gateway, no cut. Tula only notices when it lands.</p></div></div>
+    <div class="info"><span class="ii">✓</span><div><b data-i18n="profile.paidItself">Paid shows by itself</b><p data-i18n="profile.paidItselfSub">The Tula app reads your payment app’s “received” alert and says it aloud, like a soundbox.</p></div></div>
   </div>
 
   <div class="section">
-    <h2>Refer a shop</h2>
+    <h2 data-i18n="profile.refer">Refer a shop</h2>
     <div class="refer"><canvas id="inviteCanvas" class="poster" aria-label="Tula invite card"></canvas>
-    <button class="pop go" id="invite" type="button">Share on WhatsApp</button></div>
+    <button class="pop go" id="invite" type="button" data-i18n="profile.shareWa">Share on WhatsApp</button></div>
   </div>
 
   <div class="section">
-    <h2>More</h2>
-    <a class="row plain" href="/customer" target="_blank" rel="noopener"><div><b>Customer screen</b><div class="sub">A second phone facing the customer.</div></div><span>↗</span></a>
-    <a class="row plain" href="/tested" target="_blank" rel="noopener"><div><b>How well Tula hears</b><div class="sub">47 of 52 spoken orders right, 7 languages.</div></div><span>↗</span></a>
-    <a class="row plain" href="/share" target="_blank" rel="noopener"><div><b>Images to share</b><div class="sub">Refer card, posters and screens. Opens for anyone.</div></div><span>↗</span></a>
-    <button class="row plain" id="replayIntro" type="button"><div><b>How Tula works</b><div class="sub">The three things you can say.</div></div><span>›</span></button>
-    <div class="section"><h2>Messages</h2><div class="list" id="messages"></div></div>
+    <h2 data-i18n="profile.more">More</h2>
+    <a class="row plain" href="/customer" target="_blank" rel="noopener"><div><b data-i18n="profile.customerScreen">Customer screen</b><div class="sub">A second phone facing the customer.</div></div><span>↗</span></a>
+    <a class="row plain" href="/tested" target="_blank" rel="noopener"><div><b data-i18n="profile.howWell">How well Tula hears</b><div class="sub">47 of 52 spoken orders right, 7 languages.</div></div><span>↗</span></a>
+    <a class="row plain" href="/share" target="_blank" rel="noopener"><div><b data-i18n="profile.images">Images to share</b><div class="sub">Refer card, posters and screens. Opens for anyone.</div></div><span>↗</span></a>
+    <button class="row plain" id="replayIntro" type="button"><div><b data-i18n="profile.how">How Tula works</b><div class="sub">The three things you can say.</div></div><span>›</span></button>
+    <div class="section"><h2 data-i18n="profile.messages">Messages</h2><div class="list" id="messages"></div></div>
   </div>
 </section>
 
 <!-- bottom bar -->
 <nav class="tabs" aria-label="Sections">
-  <button data-tab="counter" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
-  <button data-tab="khata"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/></svg>Khata</button>
-  <button data-tab="posts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a2 2 0 0 0 2 2h2l6 4V5L7 9H5a2 2 0 0 0-2 2z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>Offers</button>
-  <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</button>
+  <button data-tab="counter" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span data-i18n="tab.home">Home</span></button>
+  <button data-tab="khata"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/></svg><span data-i18n="tab.khata">Khata</span></button>
+  <button data-tab="posts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a2 2 0 0 0 2 2h2l6 4V5L7 9H5a2 2 0 0 0-2 2z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg><span data-i18n="tab.offers">Offers</span></button>
+  <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span data-i18n="tab.profile">Profile</span></button>
 </nav>
 
 <!-- The bill rises over the screen -->
@@ -127,14 +130,14 @@
 <div class="intro" id="intro" hidden>
   <div class="intro-in">
     <p class="mark"><b>tula</b><span>तुला</span></p>
-    <h1>Say it. Tula counts.</h1>
+    <h1 data-i18n="intro.title">Say it. Tula counts.</h1>
     <ol class="steps">
-      <li><span class="n">1</span><div><b>Say the order</b><p>“ek chai, ek samosa”<br>Bill and UPI QR. Paid shows green.</p></div></li>
-      <li><span class="n">2</span><div><b>Add the name and “khata”</b><p>“Sai, one burrito, khata”<br>Goes on Sai’s account. He gets it on WhatsApp.</p></div></li>
-      <li><span class="n">3</span><div><b>Say an offer or a wish</b><p>“Diwali offer, share”<br>A poster in your language for WhatsApp.</p></div></li>
+      <li><span class="n">1</span><div><b data-i18n="intro.s1">Say the order</b><p>“ek chai, ek samosa”</p><p data-i18n="intro.s1b">Bill and UPI QR. Paid shows green.</p></div></li>
+      <li><span class="n">2</span><div><b data-i18n="intro.s2">Add the name and “khata”</b><p>“Sai, one burrito, khata”</p><p data-i18n="intro.s2b">Goes on their account. They get it on WhatsApp.</p></div></li>
+      <li><span class="n">3</span><div><b data-i18n="intro.s3">Say an offer or a wish</b><p>“Diwali offer, share”</p><p data-i18n="intro.s3b">A poster in your language for WhatsApp.</p></div></li>
     </ol>
-    <p class="small">Any Indian language. Any mix with English.</p>
-    <button class="pop sun" id="introGo" type="button">Start</button>
+    <p class="small" data-i18n="intro.any">Any Indian language. Any mix with English.</p>
+    <button class="pop sun" id="introGo" type="button" data-i18n="intro.start">Start</button>
   </div>
 </div>
 

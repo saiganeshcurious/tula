@@ -275,3 +275,19 @@ nav.tabs button[aria-current="page"] { background: var(--saffron-soft); color: v
 .field input { background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 13px 14px; font-size: 17px; }
 .field input:focus { outline: none; border-color: var(--saffron); }
 .sendrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* =========== payments: listening, chips, inbox =========== */
+.chips2 { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+.chip2 { border: 0; border-radius: 999px; padding: 8px 14px; font-size: 13.5px; font-weight: 700; background: var(--card); color: var(--ink-2); box-shadow: var(--shadow); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.chip2::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+.chip2.on { color: var(--green); } .chip2.on::before { background: var(--green); box-shadow: 0 0 0 4px rgba(18,146,79,.15); animation: ping 1.6s ease-out infinite; }
+.chip2.warn { color: var(--due); background: #FFF4E5; } .chip2.warn::before { background: var(--due); }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(18,146,79,.35); } 100% { box-shadow: 0 0 0 10px rgba(18,146,79,0); } }
+.card.waiting .qr { position: relative; }
+.card.waiting .qr::after { content: ""; position: absolute; inset: -6px; border-radius: 22px; border: 3px solid rgba(47,107,255,.35); animation: wait 1.8s ease-in-out infinite; }
+@keyframes wait { 50% { inset: -12px; border-color: rgba(47,107,255,.08); } }
+.listen { display: flex; gap: 10px; align-items: center; justify-content: center; text-align: center; margin: 0; font-size: 14.5px; color: var(--ink-2); font-weight: 600; }
+.listen i { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.listen.on { color: var(--green); } .listen.on i { background: var(--green); animation: ping 1.4s ease-out infinite; }
+.sendrow .pop .i { width: 20px; height: 20px; }
+.card .linkbtn { justify-self: center; }

@@ -9,10 +9,11 @@ const path = require('node:path');
 const BASE = process.argv[2] || 'http://localhost:3000';
 const NO_KEY = process.argv.includes('--no-key');
 const results = [];
+let cleanup = async () => {};
 const step = async (name, fn) => {
   if (process.env.E2E_VERBOSE) console.log('> ' + name, Math.round(process.memoryUsage().rss / 1e6) + 'MB');
   try { await fn(); results.push(['ok', name]); }
-  catch (e) { results.push(['FAIL', name, String(e.message || e).split('\n')[0]]); }
+  catch (e) { results.push(['FAIL', name, String(e.message || e).split('\n')[0]]); await cleanup().catch(() => {}); }
 };
 
 process.on('unhandledRejection', (e) => { console.log('unhandled:', String(e && e.message || e).split('\n')[0]); });
@@ -39,6 +40,7 @@ process.on('unhandledRejection', (e) => { console.log('unhandled:', String(e && 
     return { status: r.status, json: await r.json().catch(() => null) };
   }, [p, body, method]);
   const closeCard = async () => { if (await o.isVisible('#card')) { const b = await o.$('#card [data-act=cancel], #card [data-act=done]'); if (b) await b.click(); else await o.click('#cardBg', { position: { x: 10, y: 10 } }); } };
+  cleanup = async () => { await o.evaluate(() => { for (const id of ['sheet', 'card', 'cardBg', 'intro']) { const el = document.getElementById(id); if (el) el.hidden = true; } }); };
   const tab = async (name) => { await o.click(`nav.tabs button[data-tab="${name}"]`); await o.waitForSelector(`#tab-${name}:not([hidden])`); };
 
   await step('home loads with intro, shop name and no errors', async () => {
@@ -261,6 +263,53 @@ process.on('unhandledRejection', (e) => { console.log('unhandled:', String(e && 
     r = await api('/api/payments/alert', { amount: 25, reference: 'e2e-2' }); assert.equal(r.json.result, 'choose');
     const ch = await api('/api/payments/choose', { alert_id: r.json.alert_id, entry_id: r.json.options[0].id }); assert.equal(ch.json.result, 'matched');
     r = await api('/api/payments/alert', { amount: 9999, reference: 'e2e-3' }); assert.equal(r.json.result, 'unmatched');
+  });
+
+  await step('payments: two same-amount bills ask "which one?" on screen', async () => {
+    await tab('counter');
+    const mk = async () => { const d = await api('/api/parse', { text: '1 lemon soda' }); return (await api('/api/entries', { draft_id: d.json.draft.id })).json.entry; };
+    await mk(); await mk();
+    await api('/api/payments/alert', { amount: 30, reference: 'e2e-choose' });
+    await o.waitForSelector('#sheet:not([hidden]) [data-choose]');
+    await o.click('#sheet [data-choose] >> nth=0');
+    await o.waitForSelector('#sheet', { state: 'hidden' });
+  });
+
+  await step('payments: money without a bill lands in the inbox and can be sorted', async () => {
+    await api('/api/payments/alert', { amount: 777, reference: 'e2e-inbox-1', payer_name: 'Ravi' });
+    await api('/api/payments/alert', { amount: 888, reference: 'e2e-inbox-2' });
+    await o.waitForSelector('#inboxChip:not([hidden])');
+    await o.click('#inboxChip');
+    await o.waitForSelector('#sheet:not([hidden]) [data-assign]');
+    await o.click('#sheet [data-sale] >> nth=0');
+    await o.waitForSelector('#sheet:not([hidden]) [data-khata]');
+    await o.click('#sheet [data-khata] >> nth=0');
+    await o.waitForSelector('#sheet:not([hidden]) [data-account]');
+    await o.click('#sheet [data-account] >> nth=0');
+    await o.waitForFunction(() => document.querySelector('#inboxChip').hidden || document.querySelector('#sheet').hidden);
+    const left = (await api('/api/alerts/unmatched')).json.alerts.filter((a) => /e2e-inbox/.test(a.reference || ''));
+    assert.equal(left.length, 0);
+  });
+
+  await step('payments: owner marks a waiting bill paid by UPI by hand', async () => {
+    await typeOrder('1 water bottle');
+    await o.click('#card [data-act=save]');
+    await o.waitForSelector('#card [data-act=upipaid]');
+    await o.click('#card [data-act=upipaid]');
+    await o.waitForSelector('.flash');
+    await o.waitForTimeout(1800);
+  });
+
+  await step('language: switch to Telugu and back', async () => {
+    await tab('more');
+    await o.click('#langRow');
+    await o.click('#sheet [data-lang="te"]');
+    await o.waitForFunction(() => document.documentElement.lang === 'te');
+    const home = await o.textContent('nav.tabs button[data-tab="counter"] span');
+    assert.notEqual(home, 'Home', 'tab label translated');
+    await o.click('#langRow');
+    await o.click('#sheet [data-lang="en"]');
+    await o.waitForFunction(() => document.documentElement.lang === 'en');
   });
 
   if (!NO_KEY) {

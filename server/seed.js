@@ -3,7 +3,7 @@
 
 const MENU = [
   ['chai', ['tea', 'cha', 'chaha', 'chaya', 'teh', 'tee', 'masala chai', 'टी', 'चाय', 'టీ', 'చాయ్', 'ಟೀ', 'டீ'], 15, 'cup'],
-  ['filter coffee', ['coffee', 'kaapi', 'kapi', 'cofee', 'कॉफी', 'కాఫీ', 'ಕಾಫಿ', 'காபி'], 25, 'cup'],
+  ['filter coffee', ['coffee', 'kaapi', 'kapi', 'cofee', 'filter kaapi', 'filter kapi', 'कॉफी', 'కాఫీ', 'ಕಾಫಿ', 'காபி'], 25, 'cup'],
   ['samosa', ['samosas', 'samsa', 'समोसा', 'సమోసా', 'ಸಮೋಸ', 'சமோசா'], 20, 'piece'],
   ['egg puff', ['puff', 'egg puffs', 'anda puff'], 25, 'piece'],
   ['idli', ['idly', 'idlis', 'इडली', 'ఇడ్లీ', 'ಇಡ್ಲಿ', 'இட்லி'], 40, 'plate'],

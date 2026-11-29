@@ -43,6 +43,7 @@ function state() {
     items: ctx.items, contacts: ctx.contacts,
     messages: db.prepare("SELECT * FROM messages WHERE kind != 'post' ORDER BY id DESC LIMIT 10").all(),
     posts_shared: db.prepare("SELECT COUNT(*) AS n FROM messages WHERE kind = 'post'").get().n,
+    unmatched: db.prepare("SELECT COUNT(*) AS n FROM alerts WHERE result IN ('unmatched', 'choose')").get().n,
     voice_today: db.prepare("SELECT COUNT(*) AS n FROM entries WHERE said != '' AND ts >= ?").get(new Date(new Date().setHours(0, 0, 0, 0)).toISOString()).n,
   };
 }
@@ -109,8 +110,9 @@ async function api(req, res, path) {
   }
   if ((mm = path.match(/^\/api\/entries\/(\d+)$/)) && m === 'DELETE') return send(res, 200, E.voidEntry(db, Number(mm[1])));
   if ((mm = path.match(/^\/api\/entries\/(\d+)\/paid$/)) && m === 'POST') {
-    // Owner taps "Paid in cash" on an open bill.
-    db.prepare("UPDATE entries SET status='paid', mode='cash', paid_at=?, paid_via='cash' WHERE id=? AND status='open'").run(new Date().toISOString(), Number(mm[1]));
+    // Owner marks a waiting bill paid by hand: cash, or UPI they saw on their payment app.
+    const via = (await jsonBody(req)).via === 'upi' ? 'upi' : 'cash';
+    db.prepare("UPDATE entries SET status='paid', mode=?, paid_at=?, paid_via=? WHERE id=? AND status='open'").run(via, new Date().toISOString(), via, Number(mm[1]));
     const entry = E.getEntry(db, Number(mm[1]));
     E.events.emit('event', { type: 'bill_paid', entry });
     return send(res, 200, { entry });
@@ -123,6 +125,25 @@ async function api(req, res, path) {
   }
 
   if (path === '/api/payments/alert' && m === 'POST') return send(res, 200, E.paymentAlert(db, await jsonBody(req)));
+  if (path === '/api/payments/notification' && m === 'POST') {
+    // The Tula Android app forwards "money received" alerts from payment apps and bank SMS.
+    const body = await jsonBody(req);
+    let N;
+    try { N = await import('./notify.js'); } catch { return send(res, 501, { error: 'notification parser not installed' }); }
+    return send(res, 200, await N.handleNotification(db, E, body));
+  }
+  if (path === '/api/alerts/unmatched' && m === 'GET') return send(res, 200, { alerts: E.unmatched(db), open: db.prepare("SELECT id FROM entries WHERE kind='sale' AND mode='upi' AND status='open' ORDER BY id DESC LIMIT 20").all().map((r) => E.getEntry(db, r.id)) });
+  if ((mm = path.match(/^\/api\/alerts\/(\d+)\/assign$/)) && m === 'POST') return send(res, 200, E.assignAlert(db, Number(mm[1]), await jsonBody(req)));
+  if (path === '/api/where' && m === 'GET') {
+    // Which state is this shop in? From the network address; the app uses it to pick the language.
+    const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    if (!ip || /^(127\.|::1|::ffff:127\.|10\.|192\.168\.)/.test(ip)) return send(res, 200, { state: null, reason: 'local' });
+    try {
+      const r = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,regionName,countryCode`, { signal: AbortSignal.timeout(3000) });
+      const j = await r.json();
+      return send(res, 200, { state: j.status === 'success' && j.countryCode === 'IN' ? j.regionName : null });
+    } catch { return send(res, 200, { state: null, reason: 'lookup failed' }); }
+  }
   if (path === '/api/payments/choose' && m === 'POST') { const b = await jsonBody(req); return send(res, 200, E.choosePayment(db, Number(b.alert_id), Number(b.entry_id))); }
   if (path === '/api/demo/simulate-payment' && m === 'POST') {
     if (!DEMO) return send(res, 403, { error: 'demo mode is off' });
@@ -239,6 +260,11 @@ createServer(async (req, res) => {
   try {
     if (path.startsWith('/api/')) return await api(req, res, path);
     if (path === '/share') return await sharePage(res, req);
+    if (path === '/download' || path === '/tula.apk') {
+      const apk = process.env.APK_FILE || join(ROOT, 'dist', 'tula.apk');
+      try { const buf = await readFile(apk); res.writeHead(200, { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="tula.apk"', 'content-length': buf.length, 'cache-control': 'no-cache' }); return res.end(buf); }
+      catch { return send(res, 404, '<h1>The Android app is not on this server yet.</h1>', 'text/html; charset=utf-8'); }
+    }
     const pm = path.match(/^\/pay\/(\w+)$/);
     if (pm) return await payPage(res, pm[1]);
     return await file(res, path);
