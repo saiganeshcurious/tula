@@ -3,159 +3,220 @@
 <head>
 <meta charset="utf-8">
 <title>Tula · pitch deck</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Instrument+Sans:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@600;700&family=Noto+Sans+Telugu:wght@600&display=swap">
 <style>
 @page { size: 1280px 720px; margin: 0; }
 * { box-sizing: border-box; }
-body { margin: 0; background: #0C0E12; font-family: "Instrument Sans", system-ui, sans-serif; color: #F3F1EC; }
-.s { width: 1280px; height: 720px; padding: 64px 80px; display: flex; flex-direction: column; gap: 22px; page-break-after: always; position: relative; overflow: hidden; }
+:root { --ink: #17171A; --ink2: #4F5157; --ink3: #7C8087; --blue: #2F6BFF; --blue-soft: #EAF2FD; --green: #12924F; --amber: #B45309; --card: #fff; }
+body { margin: 0; font-family: "Plus Jakarta Sans", system-ui, sans-serif; color: var(--ink); background: #E9F1FF; }
+.s { width: 1280px; height: 720px; padding: 56px 72px; position: relative; overflow: hidden; page-break-after: always;
+  background: linear-gradient(180deg, #DCEBFF 0%, #EEF5FF 38%, #F6F8FB 100%); display: flex; flex-direction: column; gap: 18px; }
 .s:last-child { page-break-after: auto; }
-.k { font-family: "JetBrains Mono", monospace; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; color: #A4A9B4; }
-h1, h2 { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; margin: 0; letter-spacing: -.02em; line-height: 1.05; }
-h1 { font-size: 88px; } h2 { font-size: 48px; }
-p, li { font-size: 24px; line-height: 1.45; margin: 0; max-width: 1080px; }
-ul { margin: 0; padding-left: 28px; display: grid; gap: 10px; }
-.m { color: #FFB224; } .g { color: #2BD47D; }
-.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
-.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
-.box { background: #161A21; border-radius: 18px; padding: 22px 24px; display: grid; gap: 8px; align-content: start; }
-.box b { font-size: 22px; } .box p { font-size: 20px; color: #D9D6CF; }
-.big { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 56px; }
-.say { font-family: "JetBrains Mono", monospace; font-size: 20px; color: #FFB224; }
-table { border-collapse: collapse; width: 100%; font-size: 21px; }
-td, th { text-align: left; padding: 10px 12px; border-bottom: 1px solid #2A303B; vertical-align: top; }
-th { font-family: "JetBrains Mono", monospace; font-size: 14px; color: #A4A9B4; text-transform: uppercase; letter-spacing: .06em; }
-.foot { position: absolute; bottom: 28px; left: 80px; right: 80px; display: flex; justify-content: space-between; font-size: 15px; color: #6E7480; font-family: "JetBrains Mono", monospace; }
+.k { font-size: 15px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); }
+h1, h2 { margin: 0; font-weight: 800; letter-spacing: -.03em; line-height: 1.04; }
+h1 { font-size: 96px; } h2 { font-size: 46px; max-width: 1060px; }
+p, li { font-size: 21px; line-height: 1.45; margin: 0; color: var(--ink2); }
+ul { margin: 0; padding-left: 24px; display: grid; gap: 8px; }
+b { color: var(--ink); }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: center; flex: 1; min-height: 0; }
+.phone { width: 250px; border-radius: 34px; border: 8px solid #fff; box-shadow: 0 24px 60px rgba(20,35,70,.18); display: block; }
+.phones { display: flex; gap: 22px; align-items: flex-end; }
+.phones .phone { width: 220px; }
+.card { background: var(--card); border-radius: 24px; box-shadow: 0 10px 30px rgba(20,35,70,.08); padding: 20px 22px; display: grid; gap: 6px; align-content: start; }
+.card b { font-size: 21px; } .card p { font-size: 17.5px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.big { font-size: 58px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+.say { color: var(--blue); font-weight: 700; }
+.n { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #7FA6FF, var(--blue) 60%, #1F4FD6); color: #fff; font-weight: 800; display: grid; place-items: center; font-size: 19px; }
+.step { display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; }
+.posters { display: flex; gap: 16px; }
+.posters img { height: 330px; border-radius: 18px; box-shadow: 0 16px 40px rgba(20,35,70,.16); }
+.mic { width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #7FA6FF, var(--blue) 60%, #1F4FD6); box-shadow: 0 0 0 16px rgba(47,107,255,.10), 0 0 0 34px rgba(47,107,255,.05), 0 20px 40px rgba(31,79,214,.3); display: grid; place-items: center; }
+.mic svg { width: 64px; height: 64px; }
+.foot { position: absolute; left: 72px; right: 72px; bottom: 26px; display: flex; justify-content: space-between; font-size: 13px; color: var(--ink3); font-weight: 600; }
+.tag { display: inline-block; background: var(--blue-soft); color: var(--blue); border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 800; }
+table { border-collapse: collapse; width: 100%; font-size: 17.5px; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 30px rgba(20,35,70,.08); }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid #E4E8EF; vertical-align: top; }
+th { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink3); }
+td.y { color: var(--green); font-weight: 800; } td.n0 { color: #B42318; font-weight: 700; }
 </style>
 </head>
 <body>
 
-<section class="s" style="justify-content:center">
-  <div class="k">Livelihoods and small business · Scaler × Wispr Flow, India Runs on Voice</div>
-  <h1>तुला <span class="m">Tula</span></h1>
-  <p style="font-size:36px">Say the order. Tula counts.</p><p>Tula (तुला) is the shopkeeper's weighing scale: balance, in every Indian language.</p>
-  <p>A voice-first counter and khata for India's small sellers. The owner says the order the way he already says it out loud, in any Indian language or a mix with English. Tula works out the bill, takes payment or puts it on the customer's khata, reads it back, and keeps every regular's account.</p>
-  <p class="say">Live: see the link in our submission · Code: github.com/saiganeshcurious/tula</p>
+<!-- 1. Title -->
+<section class="s">
+  <div class="row">
+    <div style="display:grid;gap:22px">
+      <div class="k">Livelihoods and small business · India Runs on Voice</div>
+      <h1>tula <span style="color:var(--blue);font-family:'Noto Sans Devanagari'">तुला</span></h1>
+      <p style="font-size:34px;color:var(--ink);font-weight:800;letter-spacing:-.02em">Say the order. Tula counts.</p>
+      <p style="max-width:640px">A voice-first counter and khata for India's small shops. The owner says the order the way they already say it out loud, in any Indian language or mix. Tula makes the bill, takes UPI or puts it on the customer's khata, reads it back, and sends the WhatsApp.</p>
+      <p><span class="tag">Tula (तुला) = the shopkeeper's weighing scale: balance, in every Indian language.</span></p>
+    </div>
+    <img class="phone" src="../media/tula-screen-01-home.png" alt="Tula home: one mic">
+  </div>
+  <div class="foot"><span>github.com/saiganeshcurious/tula</span><span>Sai Ganesh · Krishna Challa</span></div>
 </section>
 
+<!-- 2. Problem -->
 <section class="s">
   <div class="k">The problem</div>
-  <h2>Every Indian counter runs on the spoken word, and on paper</h2>
-  <ul>
-    <li>At a tech-park food stall, a tea stall, a tiffin service, a milk round or a kirana, the order is said out loud. Then someone writes it on a slip, someone works it out on a calculator, and someone types it into a POS if there is one.</li>
-    <li>Regulars eat on credit (khata, udhaar, hisab). The tab lives in a notebook or in the owner's head. Entries get missed, totals go wrong, and month end brings arguments about who owes what.</li>
-    <li>Office regulars at food courts are often settled by the company. Today that is a spreadsheet someone makes at month end, if at all.</li>
-    <li>Typing during a lunch rush does not happen. Billing and khata apps need typing, a menu tap per item, and usually English or one language.</li>
-  </ul>
-</section>
-
-<section class="s">
-  <div class="k">Who it is for, and how many</div>
-  <h2>The owner or counter staff, with one hand free, a noisy counter and a Rs 10,000 phone</h2>
-  <div class="cols3">
-    <div class="box"><span class="big m">~1.3 crore</span><p>kirana shops in India alone (Invest India estimate), plus canteens, food court stalls, tea stalls, tiffin and milk sellers in every city.</p></div>
-    <div class="box"><span class="big">8.9 crore</span><p>registered small businesses (Udyam, July 2026); 99% are micro businesses.</p></div>
-    <div class="box"><span class="big g">71% · 94%</span><p>of small merchants run their business on a smartphone (PayNearby 2025), and 94% accept UPI (Department of Financial Services survey).</p></div>
+  <h2>Every Indian counter runs on the spoken word. The record is still a notebook.</h2>
+  <div class="grid3" style="margin-top:8px">
+    <div class="card"><b>The order is spoken</b><p>At a kirana, a tea stall or a tech-park food court, the customer says "1 kg atta, 1 litre oil" or "one biryani". Then someone writes a slip and someone adds it up on a calculator.</p></div>
+    <div class="card"><b>Credit lives in memory</b><p>Regulars buy on khata (udhaar, hisab). Entries get missed, totals go wrong, and month end brings arguments about who owes what.</p></div>
+    <div class="card"><b>Apps need typing</b><p>Billing and khata apps want typing, tapping per item, and usually English. Nobody types during a rush, so the app stays unused.</p></div>
   </div>
-  <p>They speak Kannada, Hindi, Tamil, Telugu, Bengali or Marathi, mixed with English. Tula never asks them to pick a language. First users: stalls in Bengaluru and Hyderabad tech-park food courts, where the same regulars eat every day and many are billed to a company.</p>
+  <p style="margin-top:6px"><b>Who:</b> about 1.3 crore kirana shops, plus canteens, food stalls, tea stalls, milk and tiffin sellers. 8.9 crore registered small businesses, 99% of them micro. 71% of small merchants run their business on a smartphone; 94% accept UPI.</p>
+  <div class="foot"><span>Sources: Invest India; Udyam (Jul 2026); PayNearby 2025; Department of Financial Services survey</span><span>2</span></div>
 </section>
 
+<!-- 3. The solution -->
 <section class="s">
   <div class="k">The solution</div>
-  <h2>One sentence in. The bill, the payment and the khata follow.</h2>
-  <table>
-    <tr><th>The owner says</th><th>Tula does</th></tr>
-    <tr><td class="say">ek chicken biryani, ek coke</td><td>Bill ₹210 from the menu, read back aloud, UPI QR on the customer screen. Marked paid by itself when the money lands.</td></tr>
-    <tr><td class="say">Sai, oka habanero burrito, khata</td><td>₹180 on Sai's khata. Read back with his new total. Sai gets a WhatsApp line with a pay link.</td></tr>
-    <tr><td class="say">Priya, Scaler, eradu coffee</td><td>Goes on Priya's line inside the Scaler company account. One statement for Scaler at month end.</td></tr>
-    <tr><td class="say">2 chai, 1 samosa, cash, 100 diya</td><td>₹50 cash. Says "give back 50".</td></tr>
-    <tr><td class="say">Ravi ne 500 UPI se diye</td><td>Ravi's khata goes down by ₹500; he gets a receipt.</td></tr>
-    <tr><td class="say">Dodla dairy lo 15% off, andariki share cheyyi</td><td>A poster in Telugu for WhatsApp Status and regulars, marked "Made with Tula".</td></tr>
-    <tr><td class="say">burrito 180, chai 15 (on the menu screen)</td><td>Both added to the menu. Prices are only ever set by the owner.</td></tr>
-    <tr><td class="say">aaj kitna collection hua? · who owes the most?</td><td>Answered aloud, in the language asked.</td></tr>
-  </table>
-</section>
-
-<section class="s">
-  <div class="k">Why voice comes first</div>
-  <h2>The order is already spoken. We make that sentence the record.</h2>
-  <div class="cols">
-    <ul>
-      <li>No forms, no menu tapping, no language setting. One button, one sentence.</li>
-      <li>Speaking takes five seconds and needs no second person to write or add up.</li>
-      <li>The read-back is the check: the owner hears the total in his own language before anything is saved.</li>
-    </ul>
-    <ul>
-      <li><b>The AI only understands. Plain code decides.</b> Prices come from the shop's menu; totals, change, balances and payment matching are our code, so the spoken total is always the computed total.</li>
-      <li><b>Never marks a bill paid on a guess.</b> One clear match, or it asks.</li>
-      <li><b>Credit only for people the owner knows</b>, from the phone's contacts.</li>
-    </ul>
+  <div class="row">
+    <div style="display:grid;gap:16px">
+      <h2>One mic. Say it. Tula does the rest.</h2>
+      <div class="step"><span class="n">1</span><div><p><b>Say the order</b> · <span class="say">"ek chicken biryani, ek coke"</span></p><p>Bill ₹210 from the shop's own menu, read back aloud, UPI QR on screen. Turns green when the money lands.</p></div></div>
+      <div class="step"><span class="n">2</span><div><p><b>Add the name and "khata"</b> · <span class="say">"Sai, oka burrito, khata"</span></p><p>On Sai's account (and his company's), with a WhatsApp line to Sai and a pay link.</p></div></div>
+      <div class="step"><span class="n">3</span><div><p><b>Say an offer or a wish</b> · <span class="say">"Dodla dairy lo 15% off, share"</span></p><p>A poster in the owner's language for WhatsApp Status and regulars.</p></div></div>
+      <p>Any Indian language, any mix with English. No language to pick. Nothing is saved until the owner hears it and taps once.</p>
+    </div>
+    <img class="phone" src="../media/tula-screen-02-bill.png" alt="The bill read back">
   </div>
+  <div class="foot"><span>Tula</span><span>3</span></div>
 </section>
 
+<!-- 4. Everything you can say -->
+<section class="s">
+  <div class="k">What the owner says, what Tula does</div>
+  <h2>Everything at the counter, said once.</h2>
+  <table>
+    <tr><th style="width:40%">The owner says</th><th>Tula does</th></tr>
+    <tr><td class="say">2 chai, 1 samosa, cash, 100 diya</td><td>₹50 cash. Says "give back 50".</td></tr>
+    <tr><td class="say">Priya, Scaler, eradu coffee</td><td>On Priya's line in the Scaler company account; one bill for Scaler at month end, by WhatsApp or email.</td></tr>
+    <tr><td class="say">Ravi ne 500 UPI se diye</td><td>Ravi's khata goes down by ₹500; he gets a receipt.</td></tr>
+    <tr><td class="say">Bob, 1 coke, khata</td><td>Bob is new: Tula asks for his WhatsApp number, then starts his khata. Credit only for people the owner knows.</td></tr>
+    <tr><td class="say">aaj kitna collection hua? · who owes the most?</td><td>Answered aloud, in the language asked.</td></tr>
+    <tr><td class="say">burrito 180, chai 15 (on the menu screen)</td><td>Both added to the menu. Prices come only from the owner, never from AI.</td></tr>
+  </table>
+  <div class="foot"><span>Tula</span><span>4</span></div>
+</section>
+
+<!-- 5. Why voice -->
+<section class="s">
+  <div class="row">
+    <div style="display:grid;gap:18px">
+      <div class="k">Why voice comes first</div>
+      <h2>The order is already spoken. Tula makes that sentence the record.</h2>
+      <ul>
+        <li>Speaking takes five seconds and needs no second person to write or add up.</li>
+        <li>The read-back is the check: the owner hears the total in their language before saving. It works for owners who read little.</li>
+        <li><b>The AI only understands. Plain code decides.</b> Menu prices, totals, change, balances and payment matching are our code, so the spoken total is always the computed total.</li>
+        <li><b>Never marks paid on a guess.</b> One clear match, or it asks. A screenshot never counts.</li>
+      </ul>
+    </div>
+    <div class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5a7 7 0 0 0 14 0"/><path d="M12 17.5v4"/></svg></div>
+  </div>
+  <div class="foot"><span>Tula</span><span>5</span></div>
+</section>
+
+<!-- 6. The money loop -->
+<section class="s">
+  <div class="k">Money closes the loop by itself</div>
+  <h2>From "one biryani" to "₹210 received", nobody types.</h2>
+  <div class="grid3">
+    <div class="card"><b>1 · Bill and QR</b><p>The bill shows on the owner's phone and on an optional customer screen, with a UPI QR for the exact amount. Money goes straight to the shop's own UPI: no gateway, no cut.</p></div>
+    <div class="card"><b>2 · Paid, detected</b><p>The Tula Android app reads the payment app's "received" alert and matches it to the open bill. Same amount twice: it asks which one. Duplicates are ignored.</p></div>
+    <div class="card"><b>3 · Green, and said aloud</b><p>Owner and customer screens turn green; Tula says "210 rupees received". Khata customers pay from a WhatsApp link the same way.</p></div>
+  </div>
+  <div class="foot"><span>Tula</span><span>6</span></div>
+</section>
+
+<!-- 7. Growth loops -->
+<section class="s">
+  <div class="k">Growth built in</div>
+  <div class="row" style="grid-template-columns:1fr auto">
+    <div style="display:grid;gap:14px">
+      <h2>Every bill, poster and invite says "Made with Tula".</h2>
+      <ul>
+        <li><b>Voice posters:</b> say an offer or a festival wish; Tula makes a poster in the owner's language for WhatsApp Status. Customers see it; so do other shop owners.</li>
+        <li><b>WhatsApp and email bills:</b> every regular and every company gets entries and month-end bills with a pay link.</li>
+        <li><b>Refer card:</b> one tap shares a card with a QR: "Srinu Stores uses Tula".</li>
+      </ul>
+    </div>
+    <div class="posters"><img src="../media/tula-poster-offer-telugu.png" alt="Telugu offer poster"><img src="../media/tula-invite-card.png" alt="Refer card"></div>
+  </div>
+  <div class="foot"><span>Tula</span><span>7</span></div>
+</section>
+
+<!-- 8. Proof -->
 <section class="s">
   <div class="k">Proof</div>
-  <h2>It works, and we measured it</h2>
-  <div class="cols3">
-    <div class="box"><span class="big g">47 / 52</span><p>spoken orders came out exactly right: type, payment mode, customer and rupee amount, across 7 languages (Telugu, Hindi, Kannada, Tamil, English, Bengali, Marathi), each played clean and with background counter noise.</p></div>
-    <div class="box"><span class="big">0.59 s</span><p>median time from the end of speech to the bill on screen, end to end.</p></div>
-    <div class="box"><span class="big m">5 misses</span><p>were all speech-to-text mishearings (for example "mooru" heard as "mool"). The spoken read-back lets the owner catch them before saving. Every result is on the app's Tested page.</p></div>
+  <h2>It works, and we measured it.</h2>
+  <div class="grid3">
+    <div class="card"><span class="big" style="color:var(--green)">47 / 52</span><p>spoken orders exactly right (type, payment mode, customer, rupee amount) across Telugu, Hindi, Kannada, Tamil, English, Bengali and Marathi, each clean and with counter noise.</p></div>
+    <div class="card"><span class="big">0.59 s</span><p>median from the end of speech to the bill on screen. Read-back follows in the owner's language.</p></div>
+    <div class="card"><span class="big" style="color:var(--blue)">24 / 24</span><p>browser checks of every screen and button pass, with voice on and with no key. 11 engine tests pass. A fresh clone starts with one command.</p></div>
   </div>
-  <p>Also verified: a fresh clone of the public repo starts with one command and works with no API keys (typed orders, demo shop); 10 automated tests cover pricing, khata, company accounts, repayments, payment matching and undo.</p>
+  <p>The 5 misses were all speech-to-text mishearings (for example "mooru" heard as "mool"); the read-back lets the owner catch them before saving. Every result is on the app's Tested page.</p>
+  <div class="foot"><span>Tula</span><span>8</span></div>
 </section>
 
+<!-- 9. Why others have not -->
 <section class="s">
-  <div class="k">How it is built, and what it depends on</div>
-  <h2>A small server, one web app, a thin Android shell</h2>
-  <div class="cols">
-    <ul>
-      <li><b>Speech to text:</b> Sarvam AI Saaras v4, mixed-language mode, language detected automatically.</li>
-      <li><b>Understanding:</b> Sarvam sarvam-105b returns structure only (customer, items, quantities, khata or cash).</li>
-      <li><b>Read-back voice:</b> Sarvam Bulbul v3, in the owner's language.</li>
-      <li><b>Everything else is ours:</b> menu pricing, ledger, company accounts, payment matching, statements, UPI links (Node and SQLite).</li>
-      <li><b>Money:</b> no payment gateway. Customers pay the shop's own UPI; the Android app reads the shop's payment alert and matches it to the bill.</li>
-    </ul>
-    <ul>
-      <li><b>If Sarvam gets costly or goes down:</b> the browser's and phone's own speech recognition for Indian languages, open models such as AI4Bharat IndicConformer self-hosted, any LLM for the small JSON step, and the phone's own voice for read-back. The ledger and rules never depend on a vendor.</li>
-      <li><b>Cost today:</b> a busy stall (150 spoken orders a day, about 4 seconds each) uses about 10 minutes of speech to text a day, roughly ₹5 at list price. Read-back is cached and kept short.</li>
-      <li><b>WhatsApp:</b> messages are ready to send in one tap today; the official WhatsApp Business route (about ₹0.12 a message) at scale.</li>
-    </ul>
-  </div>
-</section>
-
-<section class="s">
-  <div class="k">Why others have not done this</div>
+  <div class="k">Why nobody does this yet</div>
   <h2>Voice is spent on the customer. Nobody listens to the owner.</h2>
-  <ul>
-    <li>Khata and billing apps (Khatabook, OkCredit, Vyapar, myBillBook) have no voice entry for the owner.</li>
-    <li>Payment speakers talk to the owner ("₹40 received") but cannot record a sale or a khata. Paytm alone has 1.57 crore paying device merchants at ₹49 to ₹150 a month, which shows owners pay for the counter.</li>
-    <li>The few voice billing tools work in Hindi only, inside their own app, and stop at the bill.</li>
-    <li>Tula closes the loop: any language mix in, bill or khata, payment noticed by itself, the customer told on WhatsApp, company accounts settled at month end.</li>
-  </ul>
+  <table>
+    <tr><th>Today</th><th>Voice from the owner</th><th>Any language mix</th><th>Khata + bills by WhatsApp</th></tr>
+    <tr><td>Khatabook, OkCredit, Vyapar, myBillBook</td><td class="n0">No</td><td class="n0">No</td><td>Partly</td></tr>
+    <tr><td>Payment speakers (Paytm, PhonePe)</td><td>Asks about payments only</td><td>Some languages</td><td class="n0">No</td></tr>
+    <tr><td>Voice billing apps (few, small)</td><td>Yes, in one app</td><td class="n0">Hindi only</td><td class="n0">No</td></tr>
+    <tr><td><b>Tula</b></td><td class="y">Yes, the whole counter</td><td class="y">Yes</td><td class="y">Yes, plus posters</td></tr>
+  </table>
+  <p>Owners already pay for the counter: Paytm has 1.57 crore paying soundbox merchants at ₹49 to ₹150 a month.</p>
+  <div class="foot"><span>Sources: company pages and releases, checked 25 Nov 2026</span><span>9</span></div>
 </section>
 
+<!-- 10. Dependencies -->
+<section class="s">
+  <div class="k">What it depends on</div>
+  <h2>Indian voice AI in, our own rules everywhere else.</h2>
+  <div class="grid2">
+    <div class="card"><b>Uses today</b><p>Sarvam AI: Saaras v4 speech to text (mixed languages, language detected), sarvam-105b for understanding (returns structure only), Bulbul v3 for the spoken read-back. Node and SQLite for everything else.</p></div>
+    <div class="card"><b>If it gets costly or stops</b><p>The phone's own speech recognition, open Indian models (AI4Bharat IndicConformer) self-hosted, any LLM for the small JSON step, and the phone's own voice. Prices, ledger and rules never depend on a vendor.</p></div>
+    <div class="card"><b>Cost</b><p>A busy stall (150 spoken orders a day, about 4 s each) uses about 10 minutes of speech to text a day, roughly ₹5 at list price. Read-back is short and cached.</p></div>
+    <div class="card"><b>WhatsApp</b><p>Messages open ready to send in one tap today; the official WhatsApp Business route (about ₹0.12 a message) at scale.</p></div>
+  </div>
+  <div class="foot"><span>Tula</span><span>10</span></div>
+</section>
+
+<!-- 11. Launch plan -->
 <section class="s">
   <div class="k">Launch plan</div>
-  <h2>One food court at a time</h2>
-  <div class="cols">
-    <ul>
-      <li><b>Weeks 1 to 4:</b> 20 stalls in one Bengaluru tech-park food court and one in Hyderabad. We set up the menu by voice in 10 minutes per stall.</li>
-      <li><b>Spread inside the court:</b> stall owners copy the neighbour whose month end has no fights.</li>
-      <li><b>Built-in reach:</b> every WhatsApp line, month-end bill (WhatsApp or email) and offer poster carries the shop's name and "Made with Tula"; a refer card with a QR lets an owner invite the next shop in one tap.</li>
-    </ul>
-    <ul>
-      <li><b>Then:</b> food court operators and canteen contractors, who run dozens of counters each; tea stalls and tiffin services through UPI and payment-speaker resellers.</li>
-      <li><b>Price:</b> about ₹99 a month for the owner, in line with what shops already pay to rent a payment speaker. One forgotten tab a week costs more than that.</li>
-      <li><b>Finale build:</b> menu from a photo, GST bill, stock, pickup token numbers, staff accounts.</li>
-    </ul>
+  <h2>One food court and one market street at a time.</h2>
+  <div class="grid3">
+    <div class="card"><b>Weeks 1 to 4</b><p>20 counters in one Bengaluru tech-park food court and one Hyderabad market street. Menu set up by voice in 10 minutes per shop.</p></div>
+    <div class="card"><b>Spread</b><p>Owners copy the neighbour whose month end has no fights. Posters, bills and refer cards carry the name to customers and other shops.</p></div>
+    <div class="card"><b>Then</b><p>Food court operators and canteen contractors (dozens of counters each); tea, tiffin and kirana through UPI and soundbox resellers.</p></div>
   </div>
+  <p><b>Price:</b> about ₹99 a month for the owner, in line with what shops already pay to rent a payment speaker. One forgotten khata entry a week costs more.</p>
+  <div class="foot"><span>Tula</span><span>11</span></div>
 </section>
 
-<section class="s" style="justify-content:center">
-  <div class="k">Tula</div>
-  <h1>Say the order.<br><span class="m">Tula counts.</span></h1>
-  <p>Team: Sai Ganesh and Krishna Challa (KC). We have shipped a voice engine for Indian languages before; Tula is new, built for this round.</p>
-  <p class="say">github.com/saiganeshcurious/tula</p>
+<!-- 12. Close -->
+<section class="s">
+  <div class="row">
+    <div style="display:grid;gap:20px">
+      <h1 style="font-size:84px">Say the order.<br><span style="color:var(--blue)">Tula counts.</span></h1>
+      <p><b>Team:</b> Sai Ganesh and Krishna Challa. We have shipped a voice engine for Indian languages before; Tula is new, built for this round.</p>
+      <p><b>At the finale:</b> menu from a photo, GST bill, stock by voice, pickup token numbers, staff accounts.</p>
+      <p class="say">github.com/saiganeshcurious/tula</p>
+    </div>
+    <div class="phones"><img class="phone" src="../media/tula-screen-03-khata.png" alt="Khata"><img class="phone" src="../media/tula-screen-07-profile.png" alt="Profile"></div>
+  </div>
+  <div class="foot"><span>Tula</span><span>12</span></div>
 </section>
 
 </body>
