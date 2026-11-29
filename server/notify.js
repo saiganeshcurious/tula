@@ -19,6 +19,11 @@ const APPS = [
   [/mobikwik/, 'MobiKwik'],
 ];
 const SMS_APP = /messaging|\.mms|\.sms|truecaller|textra|messages/;
+// Chat, social and email apps: anyone can type "received ₹500" there, so they never count as proof.
+const NEVER = /^(com\.whatsapp|com\.whatsapp\.w4b|org\.telegram|org\.thunderdog\.challegram|com\.instagram|com\.facebook|com\.snapchat|org\.thoughtcrime\.securesms|com\.discord|com\.slack|com\.linkedin|com\.twitter|com\.sharechat|in\.mohalla|com\.google\.android\.gm|com\.microsoft\.office\.outlook|com\.yahoo\.mobile|com\.android\.email|com\.samsung\.android\.email|com\.google\.android\.youtube|com\.android\.chrome|com\.google\.android\.apps\.dynamite|us\.zoom|com\.truecaller\.chat|jp\.naver\.line|com\.skype|com\.viber|com\.imo|com\.hike|com\.arattai)/;
+// Bank / app SMS come from DLT headers such as "AD-HDFCBK", "VM-SBIUPI-S" or "ICICIB". A phone number or a
+// contact name means a person typed it.
+const DLT_HEADER = /^(?:[A-Z]{2}-)?[A-Z0-9]{5,9}(?:-[A-Z])?$/;
 const BANKS = [
   [/\bsbi\b|state bank/i, 'SBI'],
   [/hdfc/i, 'HDFC Bank'],
@@ -55,11 +60,14 @@ const NEGATIVE = [
   /\bspent\b/i,
   /\bwithdraw(n|al)?\b/i,
   /\botp\b|one[\s-]time password|verification code/i,
-  /\bcash\s*back\b|\breward|\boffer\b|\bcoupon|\bvoucher|\bscratch\s*card|\bwin\b|\bwon\b|\bget\s+(?:up\s*to\s+)?(?:₹|rs\.?|inr)|\bearn\b/i,
+  /\bcash\s*back\b|\breward|\boffer\b|\bcoupon|\bvoucher|\bscratch\s*card|\bwin\b|\bwon\b|\bget\s+(?:up\s*to\s+)?(?:₹|rs\.?|inr)|\bearn\s+(?:up\s*to\s+)?(?:₹|rs\.?|inr|\d|cashback|rewards?|points|coins)/i,
   /\brequest(ed|ing|s)?\b|\bcollect\b/i,
   /\bfail(ed|ure)?\b|\bdeclined\b|\bunsuccessful\b|\bpending\b|\bcould not\b|\bnot (been )?(received|credited)\b/i,
   /\brefund/i,
   /\bdue\b|\bemi\b|\boverdue\b|\bbill (is )?generated\b/i,
+  /\brevers(ed|al)\b|\bcredited back\b|\breturned\b|\bchargeback\b/i,   // our own money coming back
+  /\bself[\s-]*transfer|\bown account|\badd(ed)?\s+money\b|\badded to (your )?wallet\b/i,
+  /\b(credit\s*card|card)\s+(bill|payment|dues?)\b|\bbill payment\b|\brecharge\b|\byour order\b|\bdelivery\b/i,
 ];
 
 const POSITIVE = /\breceived\b|\bcredited\b|\bpaid you\b|\bsent you\b|\bhas paid\b|\bdeposited\b|\badded to\b|\bcredit(ed)? of\b|\bpayment of .{0,20} from\b/i;
@@ -128,8 +136,13 @@ export function parseNotification({ package: pkg, title, text } = {}) {
   const x = String(text || '').trim();
   if (!t && !x) return null;
   const all = `${t}\n${x}`;
+  const p = String(pkg || '').toLowerCase();
+  if (NEVER.test(p)) return null;
   const checked = all.replace(DISCLAIMERS, ' ');
   if (!POSITIVE.test(checked)) return null;
+  // An SMS from a person (number or contact name, not a bank header) is a chat, not a bank alert.
+  // Google Messages shows verified senders by brand ("HDFC Bank"), so a known bank name also counts.
+  if ((!p || SMS_APP.test(p)) && t && !DLT_HEADER.test(t) && !/\bbank\b/i.test(t) && !BANKS.some(([re]) => re.test(t))) return null;
   for (const re of NEGATIVE) if (re.test(checked)) return null;
 
   const amt = findAmount(x) ?? findAmount(t);

@@ -41,6 +41,9 @@ const POSITIVE = [
   [SMS, 'SBIUPI', 'Your a/c no. XXXXX1234 is credited by Rs.25.00 on 29-11-26 by a/c linked to VPA 9876543210@ybl (UPI Ref no 433412340008). -SBI', { amount: 25, payer_name: '9876543210@ybl', reference: '433412340008' }],
   [GPAY, '₹ 30 received', 'Vijay paid you ₹ 30', { amount: 30, payer_name: 'Vijay' }],
   [PHONEPE, 'Ravi sent you ₹100', 'Tap to see details', { amount: 100, payer_name: 'Ravi' }],
+  [SMS, 'IN-KOTAKB', 'Rs 300.00 is credited in your Kotak Bank a/c XX1234 by UPI ID abc@okaxis on 29-Nov-26 (UPI Ref no 433412346666). Refer and earn', { amount: 300, payer_name: 'abc@okaxis', reference: '433412346666' }],
+  [SMS, 'HDFC Bank', 'Rs. 150.00 credited to HDFC Bank A/c XX1234 from VPA anil.k@okaxis (UPI 433412340002)', { amount: 150, source_app: 'HDFC Bank' }],
+  [SMS, 'VM-SBIUPI-S', 'Dear SBI User, your A/c X1234-credited by Rs.40 on 29Nov26 transfer from RAMU Ref No 433412340001 -SBI', { amount: 40, payer_name: 'RAMU' }],
 ];
 
 const NEGATIVE = [
@@ -61,6 +64,22 @@ const NEGATIVE = [
   [SMS, 'CANBNK', 'Your loan EMI of Rs 2,000 is due on 05-12-2026. Ensure balance in a/c XXX1234 - Canara Bank'],
   ['com.whatsapp', 'Mom', 'Did you receive the parcel?'],
   [PAYTM_BIZ, 'Daily summary', 'Payments of ₹4,000 settled to your bank'],
+  // Chats, social and email: anyone can type these.
+  ['com.whatsapp', 'Ramesh', 'I received ₹500 from Suresh yesterday'],
+  ['com.whatsapp.w4b', 'Customer', 'Paid you ₹200, please check. Ref 433412348888'],
+  ['org.telegram.messenger', 'Group', 'Rs.40 received from Raju'],
+  ['com.instagram.android', 'dm', 'sent you ₹100 lol'],
+  ['com.google.android.gm', 'HDFC Bank InstaAlerts', 'Rs.500 credited to your account'],
+  // SMS typed by a person (contact name or number, not a bank header).
+  [SMS, 'Ramesh', 'Rs.40 received?'],
+  [SMS, '+919876543210', 'Hi anna, received ₹500 from you? Pls confirm'],
+  // "received" / "credited" that is not a customer paying the shop.
+  ['com.dreamplug.androidapp', 'CRED', 'Your credit card bill of ₹4,000 has been received. Thank you'],
+  [SMS, 'JD-AIRTEL', 'Recharge of Rs 299 received successfully for 98xxxxxx10. Validity 28 days'],
+  [SMS, 'VM-SBIUPI', 'Your UPI transaction of Rs.40 to ramesh@ybl is reversed and credited back to a/c X1234'],
+  [PAYTM, 'Money received in Paytm Wallet', 'Add money of ₹500 to your wallet was successful. Added to wallet'],
+  [SMS, 'AD-BLINKT', 'Your order of ₹250 has been received by the store. Track on app'],
+  [PHONEPE, 'Self transfer', '₹5,000 transferred from SBI to HDFC. Credited to your HDFC account'],
   [BHARATPE, 'Payment declined', 'Payment of ₹60 received from Venkat was declined by the bank'],
 ];
 
