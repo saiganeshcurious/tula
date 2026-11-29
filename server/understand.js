@@ -16,7 +16,7 @@ function systemPrompt(menu, people) {
 The line can be in any Indian language or a mix with English (Hinglish, Tenglish, Kanglish, Tanglish and so on), in any script.
 
 Return exactly this JSON shape:
-{"intent":"sale|payment|question|undo|post|unknown","customer":null,"company":null,"items":[{"name":"","qty":1}],"mode":null,"cash_given":null,"amount":null,"method":null,"question":null,"post":null,"lang":"en"}
+{"intent":"sale|payment|question|undo|post|menu|unknown","customer":null,"company":null,"items":[{"name":"","qty":1}],"mode":null,"cash_given":null,"amount":null,"method":null,"question":null,"post":null,"menu":null,"lang":"en"}
 
 Rules:
 - intent "post": the owner wants to tell customers about an offer, a new arrival or a festival greeting and share it (e.g. "Dodla Dairy offer, 15 percent off on selected products, share with everyone", "ROK milk launched", "Rakhi available from 50 rupees", "Diwali crackers available", "Happy Dasara wish to all customers"). Then fill "post":
@@ -28,6 +28,7 @@ Rules:
   "Dodla dairy lo 15 percent off, andariki share cheyyi" -> {"type":"offer","brand":"Dodla Dairy","discount_pct":15,"headline":"Dodla Dairy పై 15% తగ్గింపు","line":"ఎంపిక చేసిన Dodla Dairy ఉత్పత్తులపై 15% తగ్గింపు. ఈరోజే రండి!"}
   "ROK milk launched, share" -> {"type":"new","brand":"ROK","product":"milk","headline":"ROK milk is here","line":"Fresh ROK milk now at our shop. Try it today!"}
   "sabko Diwali ki shubhkamnayein bhejo" -> {"type":"greeting","occasion":"diwali","headline":"दिवाली की शुभकामनाएं","line":"आपको और आपके परिवार को रोशनी भरी दिवाली की शुभकामनाएं।"}
+- intent "menu": the owner is adding items to the menu or setting prices, not selling (e.g. "burrito 180", "add samosa 20 and chai 15", "masala dosa price 70", "Dodla milk half litre 30 menu lo add cheyyi"). Then fill "menu": [{"name":"item in English letters","price":number}]. Never invent a price.
 - intent "sale": items were ordered. "payment": a customer paid back money they owed (e.g. "Ravi paid 500", "Ravi ne 500 diye", "Ravi 500 ichadu", "Ravi 500 kottaru"). "question": the owner asks about money. "undo": cancel or undo the last entry. Otherwise "unknown".
 - customer: the person's name if one is said, exactly as said, in English letters (e.g. "Sai", "Ravi", "Lakshmi"). Else null.
 - company: a company or office name if said (e.g. "Scaler", "Swiggy"). Else null.
@@ -43,13 +44,19 @@ Menu: ${menu.join(', ')}.
 Known customers: ${people.join(', ')}.`;
 }
 
-export async function understand(line, ctx) {
+export async function understand(line, ctx, hint = null) {
   const text = String(line || '').trim();
   if (!text) return { intent: 'unknown', items: [], source: 'empty' };
+  if (hint === 'menu') { const menu = ruleMenu(text); if (menu.length && !hasKey()) return { intent: 'menu', menu, items: [], lang: scriptLang(text), source: 'rules' }; }
   if (hasKey()) {
     try {
-      const { data, ms } = await chatJson(systemPrompt(ctx.items.map((i) => i.name), ctx.people.map((p) => p.name)), text);
-      return { ...clean(data), source: 'model', ms };
+      const sys = systemPrompt(ctx.items.map((i) => i.name), ctx.people.map((p) => p.name)) + (hint === 'menu' ? '\nThe owner is on the MENU screen: this line adds items with prices, so use intent "menu".' : '');
+      const { data, ms } = await chatJson(sys, text);
+      const c = clean(data);
+      // Menu lines: if the model named the intent but not the prices, read them straight from the sentence.
+      if (c.intent === 'menu' && !c.menu?.length) c.menu = ruleMenu(text);
+      if (hint === 'menu' && c.intent !== 'menu' && ruleMenu(text).length) { c.intent = 'menu'; c.menu = ruleMenu(text); }
+      return { ...c, source: 'model', ms };
     } catch (e) {
       // The model failing must never stop the counter: fall back to rules.
       return { ...ruleParse(text, ctx), source: 'rules', error: String(e.message || e) };
@@ -60,7 +67,7 @@ export async function understand(line, ctx) {
 
 function clean(d) {
   const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-  const intent = ['sale', 'payment', 'question', 'undo', 'post'].includes(d.intent) ? d.intent : 'unknown';
+  const intent = ['sale', 'payment', 'question', 'undo', 'post', 'menu'].includes(d.intent) ? d.intent : 'unknown';
   return {
     intent,
     customer: d.customer ? String(d.customer).trim() : null,
@@ -72,6 +79,7 @@ function clean(d) {
     method: ['upi', 'cash'].includes(d.method) ? d.method : null,
     question: QUESTIONS.includes(d.question) ? d.question : null,
     post: d.intent === 'post' && d.post ? cleanPost(d.post) : null,
+    menu: d.intent === 'menu' && Array.isArray(d.menu) ? d.menu.filter((m) => m && m.name && Number(m.price) > 0).map((m) => ({ name: String(m.name).trim().toLowerCase().slice(0, 40), price: Math.round(Number(m.price)) })) : null,
     lang: typeof d.lang === 'string' && /^[a-z]{2}$/.test(d.lang) ? d.lang : 'en',
   };
 }
@@ -110,6 +118,17 @@ export function rulePost(line) {
   };
 }
 
+// "burrito 180, chai 15 and samosa 20" -> [{name, price}] without a model.
+export function ruleMenu(line) {
+  const out = [];
+  const re = /([\p{L}][\p{L} .'-]*?)\s*(?:price|rate|daam|-|:|=|at|for|rs\.?|₹|rupees|rupaye|rupay)*\s*(?:rs\.?|₹)?\s*(\d{1,5})\b/giu;
+  for (const m of String(line).matchAll(re)) {
+    const name = m[1].replace(/\b(add|and|aur|mariyu|menu|to|the|price|rate|item|items|lo|cheyyi|karo)\b/gi, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (name.length >= 2) out.push({ name: name.slice(0, 40), price: Number(m[2]) });
+  }
+  return out;
+}
+
 // Script of the line tells us the language when there is no model.
 export function scriptLang(s) {
   if (/[ఀ-౿]/.test(s)) return 'te';
@@ -131,6 +150,7 @@ export function ruleParse(line, ctx) {
   const base = { customer: null, company: null, items: [], mode: null, cash_given: null, amount: null, method: null, question: null, lang };
 
   if (/^(undo|cancel|galat|wrong|hatao|tees?eyi)\b/.test(t)) return { ...base, intent: 'undo' };
+  if (/\b(menu|price|rate|daam)\b/.test(t) && ruleMenu(line).length) return { ...base, intent: 'menu', menu: ruleMenu(line) };
   if (/\b(share|offer|discount|launched|wish|happy)\b|%/.test(t + (line.includes('%') ? ' %' : ''))) {
     const post = rulePost(line);
     if (post) return { ...base, intent: 'post', post };

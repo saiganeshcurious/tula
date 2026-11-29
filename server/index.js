@@ -58,9 +58,9 @@ async function tts(text, lang) {
   return a;
 }
 
-async function handleLine(text, extra = {}) {
+async function handleLine(text, extra = {}, hint = null) {
   const ctx = E.context(db);
-  const parsed = await understand(text, ctx);
+  const parsed = await understand(text, ctx, hint);
   const draft = E.draftFrom(db, parsed, text);
   return { ...extra, transcript: text, draft: publicDraft(draft) };
 }
@@ -82,13 +82,13 @@ async function api(req, res, path) {
     const t0 = Date.now();
     const stt = await transcribe(audio, req.headers['content-type'] || 'audio/webm');
     if (!stt.text) return send(res, 200, { transcript: '', draft: { kind: 'unknown', say: "Didn't catch that. Please say it again.", lang: stt.lang || 'en' } });
-    const out = await handleLine(stt.text, { stt_lang: stt.lang, ms: { stt: stt.ms } });
+    const out = await handleLine(stt.text, { stt_lang: stt.lang, ms: { stt: stt.ms } }, new URL(req.url, 'http://x').searchParams.get('hint'));
     out.ms.total = Date.now() - t0;
     return send(res, 200, out);
   }
   if (path === '/api/parse' && m === 'POST') {
-    const { text } = await jsonBody(req);
-    return send(res, 200, await handleLine(String(text || '')));
+    const { text, hint } = await jsonBody(req);
+    return send(res, 200, await handleLine(String(text || ''), {}, hint || null));
   }
   let mm;
   if ((mm = path.match(/^\/api\/drafts\/(\w+)\/answer$/)) && m === 'POST') {
@@ -149,6 +149,15 @@ async function api(req, res, path) {
   }
   if ((mm = path.match(/^\/api\/messages\/(\d+)\/sent$/)) && m === 'POST') { db.prepare("UPDATE messages SET status='opened_for_owner' WHERE id=?").run(Number(mm[1])); return send(res, 200, { ok: true }); }
 
+  if (path === '/api/shop' && m === 'PATCH') {
+    const b = await jsonBody(req);
+    const cur = E.context(db).shop;
+    const v = (k, max) => (typeof b[k] === 'string' && b[k].trim() ? b[k].trim().slice(0, max) : cur[k]);
+    db.prepare('UPDATE shop SET name = ?, owner = ?, upi_id = ?, upi_name = ?, phone = ? WHERE id = 1').run(v('name', 60), v('owner', 40), v('upi_id', 80), v('name', 60), v('phone', 20));
+    E.events.emit('event', { type: 'shop_changed' });
+    return send(res, 200, E.context(db).shop);
+  }
+  if ((mm = path.match(/^\/api\/items\/(\d+)$/)) && m === 'DELETE') { db.prepare('DELETE FROM items WHERE id = ?').run(Number(mm[1])); E.events.emit('event', { type: 'menu_changed' }); return send(res, 200, { ok: true }); }
   if (path === '/api/items' && m === 'GET') return send(res, 200, E.context(db).items);
   if (path === '/api/items' && m === 'POST') {
     const { name, price } = await jsonBody(req);

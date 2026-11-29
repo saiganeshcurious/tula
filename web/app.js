@@ -1,5 +1,5 @@
 // Tula owner app. Plain JS, no build step. Works on a Rs 10,000 Android in Chrome.
-import { drawPoster, posterFile } from './poster.js';
+import { drawPoster, posterFile, drawInvite } from './poster.js';
 
 const $ = (s) => document.querySelector(s);
 const inr = (n) => Math.round(Number(n) || 0).toLocaleString('en-IN');
@@ -30,9 +30,16 @@ function countTo(el, to, prefix = '₹') {
 // ---------------- state and lists ----------------
 async function refresh() {
   S = await api('/api/state');
-  const owner = S.shop.name.replace(/[’']s .*$/, '');
-  const hr = new Date().getHours();
-  $('#hello').textContent = `${hr < 12 ? 'Good morning' : hr < 17 ? 'Namaste' : 'Good evening'}, ${owner}`;
+  $('#hello').textContent = `Namaste, ${S.shop.name}`;
+  $('#date').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#shopChip').textContent = S.demo ? 'Demo shop' : S.shop.name;
+  $('#kTotal').textContent = '₹' + inr(S.summary.khata_due);
+  $('#pAv').textContent = initials(S.shop.name);
+  $('#pName').textContent = S.shop.name;
+  $('#pMeta').textContent = [S.shop.owner, S.shop.phone].filter(Boolean).join(' · ');
+  $('#pUpi').textContent = `UPI: ${S.shop.upi_id}`;
+  const inviteKey = S.shop.name + S.shop.phone;
+  if (refresh.invite !== inviteKey) { refresh.invite = inviteKey; drawInvite($('#inviteCanvas'), S.shop, SITE.replace(/^https?:\/\//, ''), `/api/qr?d=${encodeURIComponent(SITE)}`); }
   $('#keyBanner').hidden = S.voice;
   if (!S.voice) { $('#typeForm').hidden = false; $('#showType').hidden = true; }
   countTo($('#sCollected'), S.summary.collected);
@@ -63,7 +70,7 @@ function renderKhata() {
   $('#people').innerHTML = S.khata.map((a) => `<button class="row" data-stmt="person/${a.id}"><span class="av ${a.balance > 0 ? '' : 'in'}" aria-hidden="true">${esc(initials(a.name))}</span><div><b>${esc(a.name)}</b><div class="sub">${a.company ? esc(a.company) + ' · ' : ''}${a.last ? 'last ' + new Date(a.last).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'new'}</div></div><span class="amt ${a.balance > 0 ? 'due' : 'in'}">₹${inr(a.balance)}</span></button>`).join('');
 }
 function renderMenu() {
-  $('#menu').innerHTML = S.items.map((i) => `<div class="row plain" style="cursor:default"><div><b>${esc(i.name)}</b><div class="sub">${esc((i.aliases || []).slice(0, 4).join(' · '))}</div></div><span class="amt">₹${inr(i.price)}</span></div>`).join('');
+  $('#menu').innerHTML = S.items.map((i) => `<div class="item"><b>${esc(i.name)}</b><span class="p num">₹${inr(i.price)}</span><button class="x" data-del-item="${i.id}" aria-label="Remove ${esc(i.name)}">✕</button></div>`).join('');
 }
 function renderMessages() {
   $('#messages').innerHTML = S.messages.map((m) => `<div class="row plain" style="cursor:default"><div><div class="msg">${esc(m.text)}</div><div class="sub">${esc(m.phone || '')} · ${m.status === 'queued' ? 'ready to send' : 'opened in WhatsApp'}</div></div></div>`).join('') || '<p class="small">No messages yet.</p>';
@@ -105,8 +112,10 @@ function drawWave(stream) {
     tick();
   } catch { /* waveform is decoration */ }
 }
-async function startRec() {
+let recHint = null, recBtn = null;
+async function startRec(hint = null, btn = null) {
   if (recording) return;
+  recHint = hint; recBtn = btn || mic;
   if (!S?.voice) { setHint('Voice is off here', 'Type the order below'); $('#typeForm').hidden = false; $('#typeIn').focus(); return; }
   player.pause();
   try {
@@ -115,13 +124,13 @@ async function startRec() {
     rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); chunks = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = () => { cancelAnimationFrame(raf); stream.getTracks().forEach((t) => t.stop()); sendAudio(new Blob(chunks, { type: rec.mimeType || 'audio/webm' })); };
-    rec.start(); recording = true; mic.classList.add('rec'); setHint('Listening…', 'Tap again when done');
+    rec.start(); recording = true; recBtn.classList.add('rec'); if (recBtn === mic) setHint('Listening…', 'Tap again when done'); else recBtn.querySelector('small').textContent = 'Listening… tap again when done';
     drawWave(stream); navigator.vibrate?.(20);
   } catch {
     setHint('Microphone is blocked', location.protocol === 'https:' || location.hostname === 'localhost' ? 'Allow it, or type below' : 'Open the https link, or type below'); $('#typeForm').hidden = false;
   }
 }
-function stopRec() { if (!recording) return; recording = false; mic.classList.remove('rec'); rec?.stop(); }
+function stopRec() { if (!recording) return; recording = false; recBtn?.classList.remove('rec'); rec?.stop(); }
 mic.addEventListener('pointerdown', (e) => { e.preventDefault(); downAt = Date.now(); if (recording) return stopRec(); startRec(); });
 mic.addEventListener('pointerup', () => { if (recording && Date.now() - downAt > 350) stopRec(); }); // hold to talk; a quick tap toggles
 mic.addEventListener('pointerleave', () => { if (recording && Date.now() - downAt > 350) stopRec(); });
@@ -135,17 +144,17 @@ let exI = 0;
 function rotate() { if (hintBusy) return; const el = $('#example'); el.style.opacity = 0; setTimeout(() => { el.textContent = EXAMPLES[exI++ % EXAMPLES.length]; el.style.opacity = 1; }, 250); }
 setInterval(rotate, 3200);
 $('#showType').addEventListener('click', () => { $('#typeForm').hidden = !$('#typeForm').hidden; if (!$('#typeForm').hidden) $('#typeIn').focus(); });
-$('#showTries').addEventListener('click', () => { $('#tries').hidden = !$('#tries').hidden; });
 
 async function sendAudio(blob) {
   mic.classList.add('busy'); setHint('Counting…', 'One second');
   try {
-    const out = await api('/api/voice', { method: 'POST', body: blob, headers: { 'content-type': blob.type } });
+    const out = await api('/api/voice' + (recHint ? `?hint=${recHint}` : ''), { method: 'POST', body: blob, headers: { 'content-type': blob.type } });
     lastHeard = out.transcript || '';
     show(out.draft);
   } catch (e) { toast(e.code === 'key_not_set' ? 'Voice key not set. Type the order.' : 'Could not reach the server.'); }
-  finally { resetMic(); }
+  finally { resetMic(); if (recBtn && recBtn !== mic) recBtn.querySelector('small').textContent = recBtn.dataset.voice === 'menu' ? '“burrito 180, chai 15, samosa 20”' : '“Dodla milk 15% off, share”'; }
 }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-voice]'); if (!b) return; if (recording) return stopRec(); startRec(b.dataset.voice, b); });
 async function sendText(text, target) {
   if (!text.trim()) return;
   if (!target) lastHeard = text;
@@ -178,6 +187,11 @@ function show(d, target) {
   if (d.say) speak(d.say, d.lang);
 
   if (d.kind === 'unknown') { card.innerHTML = `<p style="margin:0;font-size:19px">${esc(d.say)}</p>`; return; }
+  if (d.kind === 'menu') {
+    card.innerHTML = `<span class="label">Add to menu</span><div class="lines">${d.menu.map((m) => `<div class="line"><span class="q">${m.was ? 'edit' : 'new'}</span><span style="text-transform:capitalize">${esc(m.name)}</span><span class="num"><b>₹${inr(m.price)}</b>${m.was && m.was !== m.price ? ` <s class="small">₹${inr(m.was)}</s>` : ''}</span></div>`).join('')}</div>
+      <div class="actions"><button class="pop ghost" data-act="cancel">✕</button><button class="pop sun" data-act="save">✓ Add to menu</button></div>`;
+    return;
+  }
   if (d.kind === 'answer') { card.innerHTML = answerHtml(d); return; }
   if (d.kind === 'undo') { card.innerHTML = `<p style="margin:0">Remove the last entry?</p><div class="actions"><button class="pop ghost" data-act="cancel">Keep</button><button class="pop sun" data-act="save">Remove</button></div>`; return; }
   if (d.kind === 'payment') {
@@ -245,6 +259,7 @@ async function saveDraft() {
     const out = await post('/api/entries', { draft_id: draft.id, mode: modeChoice || undefined });
     const e = out.entry;
     if (draft.kind === 'undo') { toast('Removed'); card.hidden = true; draft = null; return refresh(); }
+    if (draft.kind === 'menu') { toast(`Menu updated · ${draft.menu.length} ${draft.menu.length === 1 ? 'item' : 'items'}`); card.hidden = true; draft = null; return refresh(); }
     if (draft.kind === 'payment') { flashPaid(draft.amount, `${draft.account.name.split(' ')[0]} paid back`); card.hidden = true; if (out.message) showMessage(out.message); draft = null; return refresh(); }
     draft = null;
     if (e.mode === 'upi' && e.status === 'open') { openBill = e; showOpenBill(e, out.upi); }
@@ -320,8 +335,11 @@ document.addEventListener('click', async (e) => {
     const st = await api(`/api/statement/${s.dataset.stmt}`);
     openSheet(`<span class="label">Month-end statement</span><h2 class="disp" style="margin:0;font-size:24px">${esc(st.to)} · ₹${inr(st.total)}</h2><div class="msg">${esc(st.text)}</div>
       ${st.upi ? `<div class="qr"><img alt="UPI QR" src="/api/qr?d=${encodeURIComponent(st.upi)}"></div>` : ''}
-      <a class="pop go" href="${esc(st.wa)}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="pop ghost" data-close>Close</button>`);
+      <div class="sendrow"><a class="pop go" href="${esc(st.wa)}" target="_blank" rel="noopener">WhatsApp</a>${st.mail ? `<a class="pop" href="${esc(st.mail)}">Email</a>` : '<span></span>'}</div>
+      ${st.email ? `<p class="small" style="margin:0;text-align:center">Email goes to ${esc(st.email)}</p>` : ''}<button class="pop ghost" data-close>Close</button>`);
   }
+  const di = e.target.closest('[data-del-item]');
+  if (di) { await api(`/api/items/${di.dataset.delItem}`, { method: 'DELETE' }); toast('Removed from menu'); return refresh(); }
   const m = e.target.closest('[data-msg]');
   if (m) post(`/api/messages/${m.dataset.msg}/sent`).then(refresh);
   if (e.target.closest('[data-close]') || e.target.id === 'sheet') $('#sheet').hidden = true;
@@ -332,26 +350,31 @@ $('#sendAll').addEventListener('click', async () => {
   const r = await api('/api/statements');
   openSheet(`<span class="label">Month end</span><h2 class="disp" style="margin:0;font-size:24px">${r.count} statements · ₹${inr(r.total)}</h2>
     <div class="list">${r.statements.map((st) => `<div class="row" style="cursor:default"><div><b>${esc(st.to)}</b><div class="sub">${st.kind === 'company' ? 'company account' : 'khata'}</div></div>
-      <div style="display:flex;gap:10px;align-items:center"><span class="amt due">₹${inr(st.total)}</span><a class="pop go sm" href="${esc(st.wa)}" target="_blank" rel="noopener">Send</a></div></div>`).join('')}</div>
+      <div style="display:flex;gap:8px;align-items:center"><span class="amt due">₹${inr(st.total)}</span><a class="pop go sm" href="${esc(st.wa)}" target="_blank" rel="noopener" aria-label="Send on WhatsApp">WA</a>${st.mail ? `<a class="pop sm" href="${esc(st.mail)}" aria-label="Send by email">✉</a>` : ''}</div></div>`).join('')}</div>
     <button class="pop ghost" data-close>Close</button>`);
 });
-$('#itemForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const name = $('#itemName').value.trim(), price = Number($('#itemPrice').value);
-  if (!name || !(price > 0)) return toast('Item and price needed');
-  await post('/api/items', { name, price }); $('#itemName').value = ''; $('#itemPrice').value = ''; refresh();
+// Refer a shop: share the invite card with a short message.
+$('#invite').addEventListener('click', async () => {
+  const text = `I run ${S.shop.name} by voice now. I just say the order and Tula does the bill, the khata and the WhatsApp. Any language. Try it: ${SITE}`;
+  const file = await posterFile($('#inviteCanvas'), 'tula-invite.png');
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text }); } catch { return; } }
+  else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
 });
-$('#invite').addEventListener('click', () => {
-  const text = `I run my counter by voice now. I just say the order and Tula does the bill, the khata and the WhatsApp. Any language. Try it: ${SITE}`;
-  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+// Edit the shop.
+$('#editShop').addEventListener('click', () => {
+  const f = (id, label, v, mode = 'text') => `<label class="field"><span>${label}</span><input id="${id}" value="${esc(v || '')}" inputmode="${mode}"></label>`;
+  openSheet(`<h2 class="disp" style="margin:0;font-size:22px">Your shop</h2>${f('eName', 'Shop name', S.shop.name)}${f('eOwner', 'Your name', S.shop.owner)}${f('eUpi', 'UPI ID', S.shop.upi_id, 'email')}${f('ePhone', 'WhatsApp number', S.shop.phone, 'tel')}
+    <button class="pop sun" id="saveShop">Save</button><button class="pop ghost" data-close>Cancel</button>`);
+  $('#saveShop').onclick = async () => { await api('/api/shop', { method: 'PATCH', body: JSON.stringify({ name: $('#eName').value, owner: $('#eOwner').value, upi_id: $('#eUpi').value, phone: $('#ePhone').value }) }); $('#sheet').hidden = true; toast('Saved'); refresh(); };
 });
 
-// Pages open over the home screen and close with the back button.
-document.addEventListener('click', (e) => {
-  const o = e.target.closest('[data-open]');
-  if (o) { for (const t of ['khata', 'posts', 'more']) $(`#tab-${t}`).hidden = t !== o.dataset.open; }
-  if (e.target.closest('[data-close-page]')) for (const t of ['khata', 'posts', 'more']) $(`#tab-${t}`).hidden = true;
-});
+// Bottom bar.
+document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('nav.tabs button').forEach((x) => x.removeAttribute('aria-current'));
+  b.setAttribute('aria-current', 'page');
+  for (const t of ['counter', 'khata', 'posts', 'more']) $(`#tab-${t}`).hidden = t !== b.dataset.tab;
+  window.scrollTo(0, 0);
+}));
 // First open: the three things you can say.
 const seenIntro = (() => { try { return localStorage.getItem('tula-intro') === '1'; } catch { return false; } })();
 if (!seenIntro && !location.search.includes('nointro')) $('#intro').hidden = false;

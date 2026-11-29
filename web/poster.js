@@ -16,7 +16,7 @@ const THEMES = {
 };
 const themeFor = (p) => THEMES[p.occasion] || THEMES[p.type === 'new' ? 'new' : 'offer'];
 
-function font(ctx, size, weight = 800, stretch = 'normal', family = 'Inter') {
+function font(ctx, size, weight = 800, stretch = 'normal', family = 'Plus Jakarta Sans') {
   ctx.font = `${weight} ${size}px "${family}", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Kannada", "Noto Sans Tamil", sans-serif`;
   try { ctx.fontStretch = stretch; } catch { /* older browsers */ }
 }
@@ -73,7 +73,7 @@ function motif(ctx, t, top, bottom) {
 function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
 export async function drawPoster(canvas, p, url) {
-  try { await Promise.all([document.fonts.load('800 100px Inter'), document.fonts.load('600 40px Inter')]); } catch { /* fallback fonts */ }
+  try { await Promise.all([document.fonts.load('800 100px "Plus Jakarta Sans"'), document.fonts.load('600 40px "Plus Jakarta Sans"')]); } catch { /* fallback fonts */ }
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d'); const t = themeFor(p);
   if (Array.isArray(t.bg)) { const g = ctx.createLinearGradient(0, 0, W * 0.4, H); g.addColorStop(0, t.bg[0]); g.addColorStop(1, t.bg[1]); ctx.fillStyle = g; } else ctx.fillStyle = t.bg;
@@ -84,7 +84,7 @@ export async function drawPoster(canvas, p, url) {
   // Top: shop name and tag.
   ctx.fillStyle = t.ink; font(ctx, 40, 800, 'normal'); ctx.textBaseline = 'top';
   ctx.fillText(p.shop, 72, 72);
-  font(ctx, 26, 800, 'normal', 'Inter'); const tag = t.tag; const tw = ctx.measureText(tag).width + 40;
+  font(ctx, 26, 800, 'normal', 'Plus Jakarta Sans'); const tag = t.tag; const tw = ctx.measureText(tag).width + 40;
   ctx.fillStyle = t.accent; roundRect(ctx, W - 72 - tw, 64, tw, 56, 28); ctx.fill(); ctx.fillStyle = t.accentInk; ctx.fillText(tag, W - 72 - tw + 20, 79);
 
   let y = 220;
@@ -97,7 +97,7 @@ export async function drawPoster(canvas, p, url) {
     ctx.fillStyle = t.accent; font(ctx, 240, 900, 'normal'); ctx.fillText(`₹${p.price_from}`, 64, y + 54); y += 330;
   } else if (p.type === 'greeting') {
     // Centre a wish in the upper two thirds.
-    const hh = fit(ctx, p.headline, W - 144, 3, 128, 56, 900, 'normal'); font(ctx, 42, 600, 'normal', 'Inter');
+    const hh = fit(ctx, p.headline, W - 144, 3, 128, 56, 900, 'normal'); font(ctx, 42, 600, 'normal', 'Plus Jakarta Sans');
     const block = hh.lines.length * hh.size * 1.08 + 24 + wrap(ctx, p.line, W - 144).slice(0, 3).length * 42 * 1.35;
     y = Math.max(220, (H - 250 - block) / 2 - 40);
   } else { y = 260; }
@@ -109,7 +109,7 @@ export async function drawPoster(canvas, p, url) {
   for (const l of h.lines) { ctx.fillText(l, 72, y); y += h.size * 1.08; }
   y += 24; ctx.fillStyle = t.ink; ctx.globalAlpha = .9;
   const b = fit(ctx, p.line, W - 144, 3, 46, 34, 600, 'normal');
-  font(ctx, b.size, 600, 'normal', 'Inter');
+  font(ctx, b.size, 600, 'normal', 'Plus Jakarta Sans');
   for (const l of wrap(ctx, p.line, W - 144).slice(0, 3)) { ctx.fillText(l, 72, y); y += b.size * 1.35; }
   ctx.globalAlpha = 1;
 
@@ -117,17 +117,70 @@ export async function drawPoster(canvas, p, url) {
   const by = H - 250;
   motif(ctx, t, y + 30, by - 30);
   ctx.fillStyle = t.accent; roundRect(ctx, 72, by, W - 144, 116, 28); ctx.fill();
-  ctx.fillStyle = t.accentInk; font(ctx, 26, 700, 'normal', 'Inter'); ctx.fillText('Order on WhatsApp', 108, by + 20);
+  ctx.fillStyle = t.accentInk; font(ctx, 26, 700, 'normal', 'Plus Jakarta Sans'); ctx.fillText('Order on WhatsApp', 108, by + 20);
   font(ctx, 48, 800); ctx.fillText(p.shop_phone || p.shop, 108, by + 54);
 
   // Footer: the loop.
-  ctx.fillStyle = t.ink; ctx.globalAlpha = .75; font(ctx, 24, 600, 'normal', 'Inter');
+  ctx.fillStyle = t.ink; ctx.globalAlpha = .75; font(ctx, 24, 600, 'normal', 'Plus Jakarta Sans');
   ctx.fillText(`Made with Tula तुला  ·  ${url}`, 72, H - 92);
   ctx.globalAlpha = 1;
   return canvas;
 }
 
-export async function posterFile(canvas) {
+export async function posterFile(canvas, name = 'tula-post.png') {
   const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
-  return new File([blob], 'tula-post.png', { type: 'image/png' });
+  return new File([blob], name, { type: 'image/png' });
+}
+
+// The refer card: what Tula does, in three lines, with a QR to try it.
+export async function drawInvite(canvas, shop, url, qrSrc) {
+  try { await Promise.all([document.fonts.load('800 100px "Plus Jakarta Sans"'), document.fonts.load('600 40px "Plus Jakarta Sans"')]); } catch { /* fallback */ }
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#CFE2FF'); g.addColorStop(0.45, '#EEF5FF'); g.addColorStop(1, '#F6F8FB');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // the mic, as a sun
+  const mx = W - 190, my = 210;
+  ctx.fillStyle = 'rgba(47,107,255,.10)'; ctx.beginPath(); ctx.arc(mx, my, 150, 0, Math.PI * 2); ctx.fill();
+  const mg = ctx.createRadialGradient(mx - 30, my - 34, 10, mx, my, 110); mg.addColorStop(0, '#7FA6FF'); mg.addColorStop(0.6, '#2F6BFF'); mg.addColorStop(1, '#1F4FD6');
+  ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, 110, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+  roundRect(ctx, mx - 22, my - 62, 44, 80, 22); ctx.stroke();
+  ctx.beginPath(); ctx.arc(mx, my - 6, 46, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(mx, my + 40); ctx.lineTo(mx, my + 62); ctx.stroke();
+
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#17171A'; font(ctx, 60, 800); ctx.fillText('tula', 72, 80);
+  ctx.fillStyle = '#2F6BFF'; font(ctx, 44, 700, 'normal', 'Noto Sans Devanagari'); ctx.fillText('तुला', 72 + 140, 92);
+  ctx.fillStyle = '#17171A'; font(ctx, 92, 800);
+  ctx.fillText('Run your shop', 72, 230); ctx.fillText('by voice.', 72, 335);
+  ctx.fillStyle = '#4F5157'; font(ctx, 38, 600); ctx.fillText('Any Indian language. Any mix.', 72, 452);
+
+  const rows = [
+    ['Say the order', '“ek chai, ek samosa”', 'Bill and UPI QR. Paid shows green.'],
+    ['Add the name + “khata”', '“Sai, one burrito, khata”', 'He gets it on WhatsApp.'],
+    ['Say an offer', '“Diwali offer, share”', 'A poster like this, in your language.'],
+  ];
+  let y = 540;
+  rows.forEach(([a, b, c], i) => {
+    ctx.fillStyle = '#FFFFFF'; ctx.shadowColor = 'rgba(20,35,70,.10)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8;
+    roundRect(ctx, 72, y, W - 144, 150, 36); ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#2F6BFF'; ctx.beginPath(); ctx.arc(140, y + 75, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; font(ctx, 36, 800); ctx.fillText(String(i + 1), 129, y + 55);
+    ctx.fillStyle = '#17171A'; font(ctx, 40, 800); ctx.fillText(a, 200, y + 26);
+    ctx.fillStyle = '#2F6BFF'; font(ctx, 32, 700); ctx.fillText(b, 200, y + 78);
+    ctx.fillStyle = '#7C8087'; font(ctx, 26, 600); ctx.fillText(c, 200, y + 116);
+    y += 176;
+  });
+
+  // QR to try it, and who sent it
+  const qy = H - 250;
+  ctx.fillStyle = '#FFFFFF'; roundRect(ctx, 72, qy, 190, 190, 28); ctx.fill();
+  try {
+    const img = new Image(); img.src = qrSrc; await img.decode(); ctx.drawImage(img, 87, qy + 15, 160, 160);
+  } catch { /* the link is still printed */ }
+  ctx.fillStyle = '#17171A'; font(ctx, 40, 800); ctx.fillText('Scan to try it free', 296, qy + 36);
+  ctx.fillStyle = '#4F5157'; font(ctx, 28, 600); ctx.fillText(url, 296, qy + 94);
+  ctx.fillStyle = '#2F6BFF'; font(ctx, 28, 700); ctx.fillText(`${shop.name} uses Tula`, 296, qy + 140);
+  return canvas;
 }

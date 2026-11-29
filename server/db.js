@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS shop (
   upi_id TEXT NOT NULL,
   upi_name TEXT NOT NULL,
   phone TEXT,
+  owner TEXT,
   lang TEXT NOT NULL DEFAULT 'en'
 );
 CREATE TABLE IF NOT EXISTS items (
@@ -22,7 +23,8 @@ CREATE TABLE IF NOT EXISTS items (
 );
 CREATE TABLE IF NOT EXISTS companies (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE
+  name TEXT NOT NULL UNIQUE,
+  email TEXT
 );
 -- The demo phone book. In the Android app the phone book never leaves the phone;
 -- the web demo keeps a fake one here so judges can try credit without an app.
@@ -37,6 +39,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   name TEXT NOT NULL,
   phone TEXT NOT NULL UNIQUE,
   company_id INTEGER REFERENCES companies(id),
+  email TEXT,
   lang TEXT NOT NULL DEFAULT 'en',
   created_at TEXT NOT NULL
 );
@@ -99,6 +102,10 @@ export function openDb(file) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  // Older demo databases: add the columns that came later.
+  for (const [t, c] of [['shop', 'owner TEXT'], ['companies', 'email TEXT'], ['accounts', 'email TEXT']]) {
+    try { db.exec(`ALTER TABLE ${t} ADD COLUMN ${c}`); } catch { /* already there */ }
+  }
   const has = db.prepare('SELECT COUNT(*) AS n FROM shop').get().n;
   if (!has) seedDemo(db);
   return db;

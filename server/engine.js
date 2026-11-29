@@ -49,6 +49,10 @@ export function draftFrom(db, parsed, said) {
 
   if (parsed.intent === 'question') return answer(db, ctx, parsed, lang, said);
   if (parsed.intent === 'undo') return keep({ ...base, kind: 'undo', say: say('undone', lang), ready: true });
+  if (parsed.intent === 'menu' && parsed.menu?.length) {
+    const lines = parsed.menu.map((m) => { const ex = matchItem(ctx.items, m.name); const same = ex && ex.score >= 0.9; return { name: same ? ex.item.name : m.name, price: m.price, was: same ? ex.item.price : null }; });
+    return keep({ ...base, kind: 'menu', menu: lines, ready: true, say: say('menuReady', lang, { n: lines.length, list: lines.map((l) => `${l.name} ${l.price}`).join(', ') }) });
+  }
   if (parsed.intent === 'post' && parsed.post) return keep({ ...base, kind: 'post', post: finishPost(parsed.post, ctx.shop, lang, said), ready: true, say: say('postReady', lang) });
 
   if (parsed.intent === 'payment') {
@@ -200,6 +204,13 @@ function startKhata(db, d, contact) {
 // ---------- save ----------
 export function save(db, d, opts = {}) {
   if (d.kind === 'undo') return undoLast(db, d.lang);
+  if (d.kind === 'menu') {
+    const up = db.prepare('INSERT INTO items (name, price) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET price = excluded.price');
+    for (const m of d.menu) up.run(m.name, m.price);
+    drafts.delete(d.id);
+    events.emit('event', { type: 'menu_changed' });
+    return { menu: d.menu, say: say('saved', d.lang) };
+  }
   if (d.kind === 'payment') return savePayment(db, d.account.id, d.amount, d.method, d.lang, d.said);
   if (d.kind !== 'sale' || !d.ready) throw Object.assign(new Error('draft is not ready'), { status: 409 });
   const mode = opts.mode && ['upi', 'cash', 'khata'].includes(opts.mode) ? opts.mode : d.mode;
@@ -420,5 +431,9 @@ export function statement(db, kind, refId, baseUrl = '') {
   const link = total > 0 ? payLink(db, accts[0].id, total, baseUrl) : null;
   let text = `${shop.name} · statement for ${who}\n${lines.join('\n')}\n\nTotal due: ₹${inr(total)}`;
   if (link) text += `\nPay now: ${link.url}`;
-  return { to: who, phone: accts[0].phone, total, text, wa: waLink(accts[0].phone, text), upi: total > 0 ? upiLink(shop, total, `${shop.name} ${who}`) : null };
+  const email = company ? company.email : accts[0].email;
+  const month = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const subject = `${shop.name}: ${month} bill for ${who} (₹${inr(total)})`;
+  const mail = email ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}` : null;
+  return { to: who, phone: accts[0].phone, email: email || null, total, text, subject, wa: waLink(accts[0].phone, text), mail, upi: total > 0 ? upiLink(shop, total, `${shop.name} ${who}`) : null };
 }

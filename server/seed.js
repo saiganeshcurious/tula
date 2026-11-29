@@ -45,22 +45,23 @@ const KHATA = [
 ];
 
 export function seedDemo(db) {
-  db.prepare('INSERT INTO shop (id, name, upi_id, upi_name, phone, lang) VALUES (1, ?, ?, ?, ?, ?)')
-    .run("Anu's Kitchen", 'anuskitchen@upi', "Anu's Kitchen", '+91 90000 00100', 'en');
+  db.prepare('INSERT INTO shop (id, name, owner, upi_id, upi_name, phone, lang) VALUES (1, ?, ?, ?, ?, ?, ?)')
+    .run('Srinu Stores', 'Srinu', 'srinustores@upi', 'Srinu Stores', '+91 90000 00100', 'en');
   const addItem = db.prepare('INSERT INTO items (name, aliases, price, unit) VALUES (?, ?, ?, ?)');
   for (const [n, a, p, u] of MENU) addItem.run(n, JSON.stringify(a), p, u);
   const addContact = db.prepare('INSERT INTO contacts (name, phone) VALUES (?, ?)');
   for (const [n, p] of CONTACTS) addContact.run(n, p);
-  const addCo = db.prepare('INSERT INTO companies (name) VALUES (?)');
+  const addCo = db.prepare('INSERT INTO companies (name, email) VALUES (?, ?)');
   const co = {};
-  for (const c of ['Scaler', 'Swiggy']) co[c] = Number(addCo.run(c).lastInsertRowid);
+  for (const [c, e] of [['Scaler', 'accounts@scaler.example'], ['Swiggy', 'canteen@swiggy.example']]) co[c] = Number(addCo.run(c, e).lastInsertRowid);
 
   const start = new Date(Date.now() - 14 * 864e5);
-  const addAcct = db.prepare('INSERT INTO accounts (name, phone, company_id, lang, created_at) VALUES (?, ?, ?, ?, ?)');
+  const addAcct = db.prepare('INSERT INTO accounts (name, phone, company_id, email, lang, created_at) VALUES (?, ?, ?, ?, ?, ?)');
   const acct = {};
   for (const [name, company, lang] of KHATA) {
     const phone = CONTACTS.find((c) => c[0] === name)[1];
-    acct[name] = Number(addAcct.run(name, phone, company ? co[company] : null, lang, start.toISOString()).lastInsertRowid);
+    const email = `${name.split(' ')[0].toLowerCase()}@mail.example`;
+    acct[name] = Number(addAcct.run(name, phone, company ? co[company] : null, email, lang, start.toISOString()).lastInsertRowid);
   }
 
   const items = Object.fromEntries(db.prepare('SELECT name, price FROM items').all().map((r) => [r.name, r.price]));
