@@ -4,7 +4,10 @@ export function norm(s) {
   return String(s ?? '')
     .toLowerCase()
     .normalize('NFKC')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/(\d),(?=\d{2,3}\b)/g, '$1')          // 1,500 and 1,24,000 -> 1500, 124000
+    .replace(/(\d)\.(\d)/g, '$1\u2024$2')            // keep 2.5 as one number through the clean-up
+    .replace(/[^\p{L}\p{M}\p{N}\s\u2024]/gu, ' ')     // \p{M}: vowel signs of Indian scripts are part of the word
+    .replace(/\u2024/g, '.')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -82,12 +85,21 @@ export function matchItem(items, spoken) {
 export function matchPeople(people, spoken, bar = 0.75) {
   const q = norm(spoken);
   if (!q) return [];
+  const qw = q.split(' ');
   const out = [];
   for (const p of people) {
     const full = norm(p.name);
-    const first = full.split(' ')[0];
-    let s = Math.max(similarity(q, full), similarity(q, first));
-    if (full.includes(q) && q.length >= 3) s = Math.max(s, 0.92);
+    const fw = full.split(' ');
+    const first = fw[0];
+    let s;
+    if (qw.length > 1) {
+      // "Ravi Kumar" must match both words: it is never Ravi Auto.
+      s = Math.min(...qw.map((w) => Math.max(...fw.map((f) => similarity(w, f)))));
+      if (qw.length > fw.length) s *= 0.9;
+    } else {
+      s = Math.max(similarity(q, full), similarity(q, first));
+      if (full.includes(q) && q.length >= 3) s = Math.max(s, 0.92);
+    }
     if (s >= bar) out.push({ ...p, score: Number(s.toFixed(3)) });
   }
   return out.sort((a, b) => b.score - a.score);
@@ -101,6 +113,11 @@ const NUM = {
   ondu: 1, eradu: 2, mooru: 3, nalku: 4, aidhu: 5, aru: 6, elu: 7, entu: 8, ombattu: 9, hattu: 10,
   onnu: 1, rendu_ta: 2, moonu: 3, naalu: 4, anju: 5, aaru_ta: 6, ezhu: 7, ettu: 8, onbadhu: 9, pathu: 10,
   ekta: 1, duto: 2, tinte: 3,
+  'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पांच': 5, 'पाँच': 5, 'छह': 6, 'सात': 7, 'आठ': 8, 'नौ': 9, 'दस': 10, 'दोन': 2, 'डेढ़': 1.5, 'आधा': 0.5,
+  'ఒక': 1, 'ఒకటి': 1, 'రెండు': 2, 'మూడు': 3, 'నాలుగు': 4, 'ఐదు': 5, 'ఆరు': 6, 'ఏడు': 7, 'ఎనిమిది': 8, 'తొమ్మిది': 9, 'పది': 10,
+  'ಒಂದು': 1, 'ಎರಡು': 2, 'ಮೂರು': 3, 'ನಾಲ್ಕು': 4, 'ಐದು': 5, 'ಆರು': 6, 'ಏಳು': 7, 'ಎಂಟು': 8, 'ಒಂಬತ್ತು': 9, 'ಹತ್ತು': 10,
+  'ஒரு': 1, 'ஒன்று': 1, 'இரண்டு': 2, 'ரெண்டு': 2, 'மூன்று': 3, 'நான்கு': 4, 'ஐந்து': 5, 'ஆறு': 6, 'ஏழு': 7, 'எட்டு': 8, 'பத்து': 10,
+  'এক': 1, 'দুই': 2, 'তিন': 3, 'চার': 4, 'পাঁচ': 5,
   half: 0.5, aadha: 0.5, ardha: 0.5, dedh: 1.5, dhai: 2.5, arai: 0.5,
   fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100, sau: 100,
 };

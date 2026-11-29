@@ -161,7 +161,7 @@ export function handleNotification(db, E, body = {}) {
   const p = parseNotification(body);
   if (!p) return { result: 'ignored' };
   const lang = LANG2(body.lang) || 'en';
-  const out = E.paymentAlert(db, { ...p, seen_at: body.posted_at || undefined });
+  const out = E.paymentAlert(db, { ...p, seen_at: body.posted_at || undefined, via_notification: true });
   const reply = { ...out, amount: p.amount, payer_name: p.payer_name, source_app: p.source_app };
   if (out.result === 'duplicate') {
     // Already counted (same UPI reference): stay quiet so the phone does not announce it twice.

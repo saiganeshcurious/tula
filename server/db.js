@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS entries (
 CREATE TABLE IF NOT EXISTS pay_links (
   token TEXT PRIMARY KEY,
   account_id INTEGER NOT NULL REFERENCES accounts(id),
+  company_id INTEGER REFERENCES companies(id),
   amount INTEGER NOT NULL,
   created_at TEXT NOT NULL,
   used_at TEXT
@@ -103,7 +104,7 @@ export function openDb(file) {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
   // Older demo databases: add the columns that came later.
-  for (const [t, c] of [['shop', 'owner TEXT'], ['companies', 'email TEXT'], ['accounts', 'email TEXT']]) {
+  for (const [t, c] of [['shop', 'owner TEXT'], ['companies', 'email TEXT'], ['accounts', 'email TEXT'], ['pay_links', 'company_id INTEGER']]) {
     try { db.exec(`ALTER TABLE ${t} ADD COLUMN ${c}`); } catch { /* already there */ }
   }
   const has = db.prepare('SELECT COUNT(*) AS n FROM shop').get().n;

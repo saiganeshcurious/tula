@@ -42,10 +42,10 @@ function locateByGps() {
   if (!navigator.geolocation) return toast(t('toast.offline'));
   navigator.geolocation.getCurrentPosition(async (pos) => {
     const st = stateFromLatLon(pos.coords.latitude, pos.coords.longitude);
-    if (!st) return toast('Location is outside India');
+    if (!st) return toast(t('misc.outsideIndia'));
     shopState = st; store.set('tula-state', st); store.set('tula-lang', null);
     await useLang(STATE_LANG[st] || 'en'); toast(`${st} · ${LANGS[lang()]}`); $('#sheet').hidden = true;
-  }, () => toast('Location not allowed'), { timeout: 8000, maximumAge: 3600e3 });
+  }, () => toast(t('misc.locationDenied')), { timeout: 8000, maximumAge: 3600e3 });
 }
 
 // ---------------- numbers that count up ----------------
@@ -75,7 +75,7 @@ async function refresh() {
   $('#upiCard').innerHTML = `<div class="info"><span class="ii">₹</span><div><b>${t('profile.upi')}: ${esc(S.shop.upi_id)}</b><p>${t('profile.qrHow')}</p><button class="pop sm" data-scanqr type="button" style="margin-top:8px">📷 ${t('profile.scanQr')}</button></div></div>`;
   $('#alertsCard').innerHTML = NATIVE
     ? (on ? `<div class="info"><span class="ii">✓</span><div><b>${t('profile.alertsOn')}</b><p>${t('profile.paidItselfSub')}</p></div></div>` : `<button class="pop sun" data-alerts>${t('profile.alertsOff')}</button>`)
-    : `<a class="pop sun" href="/download">${t('profile.getApp')}</a>`;
+    : `<a class="pop sun" href="https://github.com/saiganeshcurious/tula/releases/latest/download/tula.apk">${t('profile.getApp')}</a>`;
   $('#kTotal').textContent = '₹' + inr(S.summary.khata_due);
   $('#pAv').textContent = initials(S.shop.name);
   $('#pName').textContent = S.shop.name;
@@ -104,7 +104,7 @@ function renderRecent() {
     const l = entryLine(e);
     return `<div class="row" style="cursor:default"><span class="av ${l.cls === 'due' ? '' : 'in'}" aria-hidden="true">${avatar(e)}</span><div><b>${esc(l.title)}</b><div class="sub">${esc(l.sub)}</div></div>
       <div style="display:grid;gap:4px;justify-items:end"><span class="amt ${l.cls}">${l.amt}</span>${e.said ? `<button class="undo" data-void="${e.id}" aria-label="${t('khata.undo')}">${t('khata.undo')}</button>` : ''}</div></div>`;
-  }).join('') || '<p class="small">Nothing yet. Say the first order.</p>';
+  }).join('') || `<p class="small">${t('misc.nothingYet')}</p>`;
 }
 const initials = (n) => String(n || '').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 function avatar(e) { return e.customer ? esc(initials(e.customer)) : '₹'; }
@@ -116,7 +116,7 @@ function renderMenu() {
   $('#menu').innerHTML = S.items.map((i) => `<div class="item"><b>${esc(i.name)}</b><span class="p num">₹${inr(i.price)}</span><button class="x" data-del-item="${i.id}" aria-label="Remove ${esc(i.name)}">✕</button></div>`).join('');
 }
 function renderMessages() {
-  $('#messages').innerHTML = S.messages.map((m) => `<div class="row plain" style="cursor:default"><div><div class="msg">${esc(m.text)}</div><div class="sub">${esc(m.phone || '')} · ${m.status === 'queued' ? 'ready to send' : 'opened in WhatsApp'}</div></div></div>`).join('') || '<p class="small">No messages yet.</p>';
+  $('#messages').innerHTML = S.messages.map((m) => `<div class="row plain" style="cursor:default"><div><div class="msg">${esc(m.text)}</div><div class="sub">${esc(m.phone || '')} · ${m.status === 'queued' ? '⏳' : '✓'}</div></div></div>`).join('') || `<p class="small">${t('misc.noMessages')}</p>`;
 }
 
 // ---------------- speaking back ----------------
@@ -170,7 +170,7 @@ async function startRec(hint = null, btn = null) {
     rec.start(); recording = true; recBtn.classList.add('rec'); if (recBtn === mic) setHint(t('home.listening'), t('home.tapAgain')); else recBtn.querySelector('small').textContent = `${t('home.listening')} ${t('home.tapAgain')}`;
     drawWave(stream); navigator.vibrate?.(20);
   } catch {
-    setHint('Microphone is blocked', location.protocol === 'https:' || location.hostname === 'localhost' ? 'Allow it, or type below' : 'Open the https link, or type below'); $('#typeForm').hidden = false;
+    setHint(t('misc.micBlocked'), location.protocol === 'https:' || location.hostname === 'localhost' ? t('misc.micAllow') : t('misc.micHttps')); $('#typeForm').hidden = false;
   }
 }
 function stopRec() { if (!recording) return; recording = false; recBtn?.classList.remove('rec'); rec?.stop(); }
@@ -191,7 +191,7 @@ $('#showType').addEventListener('click', () => { $('#typeForm').hidden = !$('#ty
 async function sendAudio(blob) {
   mic.classList.add('busy'); setHint(t('home.counting'), t('home.oneSecond'));
   try {
-    const out = await api('/api/voice' + (recHint ? `?hint=${recHint}` : ''), { method: 'POST', body: blob, headers: { 'content-type': blob.type } });
+    const out = await api(`/api/voice?ui=${lang()}` + (recHint ? `&hint=${recHint}` : ''), { method: 'POST', body: blob, headers: { 'content-type': blob.type } });
     lastHeard = out.transcript || '';
     show(out.draft);
   } catch (e) { toast(e.code === 'key_not_set' ? t('home.voiceOff') : t('toast.offline')); }
@@ -205,15 +205,15 @@ document.addEventListener('click', (e) => {
 // When voice is off (no key), the same thing can be typed.
 function typeSheet(hint) {
   const ph = hint === 'menu' ? 'burrito 180, chai 15, samosa 20' : 'Dodla milk 15% off, share';
-  openSheet(`<h2 class="disp" style="margin:0;font-size:22px">${hint === 'menu' ? 'Add to menu' : 'Make a poster'}</h2><p class="small" style="margin:0">Voice is off on this copy. Type it the way you would say it.</p>
-    <form class="type" id="typeSheetForm"><input id="typeSheetIn" placeholder="${ph}" aria-label="${ph}"><button class="pop sun sm">Go</button></form><button class="pop ghost" data-close>Cancel</button>`);
+  openSheet(`<h2 class="disp" style="margin:0;font-size:22px">${hint === 'menu' ? t('bill.addMenu') : t('misc.makePoster')}</h2><p class="small" style="margin:0">${t('misc.typeIt')}</p>
+    <form class="type" id="typeSheetForm"><input id="typeSheetIn" placeholder="${ph}" aria-label="${ph}"><button class="pop sun sm">${t('home.go')}</button></form><button class="pop ghost" data-close>${t('khata.cancel')}</button>`);
   $('#typeSheetIn').focus();
   $('#typeSheetForm').onsubmit = (ev) => { ev.preventDefault(); const v = $('#typeSheetIn').value; $('#sheet').hidden = true; sendText(v, hint === 'post' ? 'posts' : null, hint === 'menu' ? 'menu' : null); };
 }
 async function sendText(text, target, hint = null) {
   if (!text.trim()) return;
   if (!target) lastHeard = text;
-  try { const out = await post('/api/parse', { text, hint }); show(out.draft, target); }
+  try { const out = await post('/api/parse', { text, hint, ui: lang() }); show(out.draft, target); }
   catch { toast(t('toast.offline')); }
 }
 $('#typeForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#typeIn').value; $('#typeIn').value = ''; sendText(v); });
@@ -248,12 +248,12 @@ function show(d, target) {
     return;
   }
   if (d.kind === 'answer') { card.innerHTML = answerHtml(d); return; }
-  if (d.kind === 'undo') { card.innerHTML = `<p style="margin:0">${t('bill.removeLast')}</p><div class="actions"><button class="pop ghost" data-act="cancel">${t('bill.keep')}</button><button class="pop sun" data-act="save">${t('bill.remove')}</button></div>`; return; }
+  if (d.kind === 'undo') { card.innerHTML = `<p style="margin:0;font-size:19px;font-weight:700">${esc(d.what ? `${t('bill.remove')}: ${d.what}?` : t('bill.removeLast'))}</p><div class="actions"><button class="pop ghost" data-act="cancel">${t('bill.keep')}</button><button class="pop sun" data-act="save">${t('bill.remove')}</button></div>`; return; }
   if (d.kind === 'payment') {
     card.classList.add('khata');
     card.innerHTML = d.needs ? needsHtml(d) : `<div class="who"><b>${esc(d.account.name)}</b><span class="tag">${t('bill.paidBack')} · ${esc(d.method)}</span></div>
       <div class="total"><span class="label">${t('bill.receivedLabel')}</span><span class="v num">₹${inr(d.amount)}</span></div>
-      <p class="small" style="margin:0">${t('bill.khataAfter', { n: inr(d.balance_after) })}</p>
+      <p class="small" style="margin:0">${d.advance ? t('bill.overpay', { n: inr(d.advance) }) : t('bill.khataAfter', { n: inr(d.balance_after) })}</p>
       <div class="actions"><button class="pop ghost" data-act="cancel">✕</button><button class="pop go" data-act="save">✓ ${t('bill.save')}</button></div>`;
     return;
   }
@@ -265,7 +265,7 @@ function show(d, target) {
     <div class="total"><span class="label">${t('bill.total')}</span><span class="v num" id="cardTotal">₹0</span></div>
     ${d.change ? `<p style="margin:0;font-weight:800;font-size:19px">${t('bill.giveBack', { n: inr(d.change) })} <span class="small">(${t('bill.given', { n: inr(d.cash_given) })})</span></p>` : ''}
     ${d.needs ? needsHtml(d) : `
-    <div class="modes" role="group" aria-label="How is it paid">
+    <div class="modes" role="group" aria-label="${t('misc.howPaid')}">
       <button data-mode="upi" aria-pressed="${d.mode === 'upi'}">${ICON.upi}${t('bill.upi')}</button>
       <button data-mode="cash" aria-pressed="${d.mode === 'cash'}">${ICON.cash}${t('bill.cash')}</button>
       <button data-mode="khata" aria-pressed="${d.mode === 'khata'}" ${d.account ? '' : 'disabled'}>${ICON.khata}${t('bill.khata')}</button>
@@ -319,7 +319,10 @@ card.addEventListener('submit', async (e) => {
   if (price > 0) show((await post(`/api/drafts/${draft.id}/answer`, { price })).draft);
 });
 
+let saving = false;
 async function saveDraft() {
+  if (saving) return; // a double tap never records twice
+  saving = true; card.querySelectorAll('[data-act=save]').forEach((b) => { b.disabled = true; });
   try {
     const out = await post('/api/entries', { draft_id: draft.id, mode: modeChoice || undefined });
     const e = out.entry;
@@ -335,7 +338,8 @@ async function saveDraft() {
         <p class="small" style="margin:0">${t('bill.khataTotal', { n: inr(out.balance) })}</p>${msgHtml(out.message)}<button class="pop ghost" data-act="done">${t('bill.nextOrder')}</button>`;
     } else { flashPaid(e.total, out.entry.cash_given ? `${t('bill.cash')} · ${t('bill.giveBack', { n: inr(out.entry.cash_given - e.total) })}` : t('bill.cash')); card.hidden = true; }
     refresh();
-  } catch (err) { toast(err.message); }
+  } catch (err) { toast(err.message === 'already saved' ? t('misc.alreadySaved') : err.message); }
+  finally { saving = false; card.querySelectorAll('[data-act=save]').forEach((b) => { b.disabled = false; }); }
 }
 function showOpenBill(e, upi) {
   card.className = 'card waiting';
@@ -347,7 +351,7 @@ function showOpenBill(e, upi) {
     ${S.demo ? `<button class="pop go" data-act="simulate">${t('bill.simulate')}</button>` : `<button class="linkbtn" data-act="done">${t('bill.hide')}</button>`}`;
 }
 const msgHtml = (m) => !m ? '' : `<span class="label">${t('bill.whatsappTo', { phone: esc(m.phone) })}</span><div class="msg">${esc(m.text)}</div><a class="pop go" href="${esc(m.wa)}" target="_blank" rel="noopener" data-msg="${m.id}">${t('bill.sendWhatsapp')}</a>`;
-const showMessage = (m) => openSheet(`<h2 class="disp" style="margin:0;font-size:22px">Receipt</h2>${msgHtml(m)}<button class="pop ghost" data-close>Close</button>`);
+const showMessage = (m) => openSheet(`<h2 class="disp" style="margin:0;font-size:22px">${t('misc.receipt')}</h2>${msgHtml(m)}<button class="pop ghost" data-close>${t('khata.close')}</button>`);
 
 // ---------------- posts: offers and festival wishes ----------------
 let lastPost = null;
@@ -372,9 +376,9 @@ document.addEventListener('click', async (e) => {
   }
   if (b.dataset.post === 'regulars') {
     const text = `${lastPost.share}\n\nMade with Tula: ${SITE}`;
-    openSheet(`<h2 class="disp" style="margin:0;font-size:22px">Send to regulars</h2><p class="small" style="margin:0">One tap each. Opens WhatsApp with the message ready.</p>
-      <div class="list">${S.khata.map((a) => `<div class="row" style="cursor:default"><b>${esc(a.name)}</b><a class="pop go sm" target="_blank" rel="noopener" data-sent href="https://wa.me/${a.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}">Send</a></div>`).join('')}</div>
-      <button class="pop ghost" data-close>Close</button>`);
+    openSheet(`<h2 class="disp" style="margin:0;font-size:22px">${t('offers.regulars')}</h2><p class="small" style="margin:0">${t('misc.oneTap')}</p>
+      <div class="list">${S.khata.map((a) => `<div class="row" style="cursor:default"><b>${esc(a.name)}</b><a class="pop go sm" target="_blank" rel="noopener" data-sent href="https://wa.me/${a.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}">${t('khata.whatsapp')}</a></div>`).join('')}</div>
+      <button class="pop ghost" data-close>${t('khata.close')}</button>`);
   }
 });
 
@@ -401,7 +405,7 @@ es.onmessage = (ev) => {
   if (e.type === 'bill_paid' && openBill && e.entry.id === openBill.id) {
     flashPaid(e.entry.total, e.entry.paid_via === 'cash' ? t('bill.cashReceived') : t('bill.upiReceived'));
     // Inside the app the phone's own voice already said it (soundbox); in a browser, say it here.
-    if (!alertsOn() || e.entry.paid_via !== 'upi') speak((RECEIVED[lang()] || RECEIVED.en).replace('{a}', inr(e.entry.total)), lang());
+    if (!(alertsOn() && e.source === 'notification')) speak((RECEIVED[lang()] || RECEIVED.en).replace('{a}', inr(e.entry.total)), lang());
     card.hidden = true; openBill = null;
   }
   if (e.type === 'payment_choose') chooseSheet(e);
@@ -449,7 +453,7 @@ document.addEventListener('click', async (e) => {
   if (e.target.closest('#langRow')) {
     openSheet(`<h2 class="disp" style="margin:0;font-size:22px">${t('profile.language')}</h2>
       <button class="row plain" data-lang="auto"><div><b>${t('profile.languageAuto', { state: shopState || '…' })}</b></div><span>${!store.get('tula-lang') ? '✓' : ''}</span></button>
-      <button class="pop ghost sm" id="gpsLang">📍 ${shopState || 'Location'}</button>
+      <button class="pop ghost sm" id="gpsLang">📍 ${t('misc.location')}</button>
       <div class="menugrid">${Object.entries(LANGS).map(([k, v]) => `<button class="item" data-lang="${k}" style="text-align:left;cursor:pointer;border:0"><b style="text-transform:none">${v}</b>${store.get('tula-lang') === k ? '<span class="p">✓</span>' : ''}</button>`).join('')}</div>
       <button class="pop ghost" data-close>${t('khata.close')}</button>`);
     $('#gpsLang').onclick = locateByGps;
@@ -482,10 +486,10 @@ function openSheet(html) { $('#sheetBody').innerHTML = html; $('#sheet').hidden 
 
 $('#sendAll').addEventListener('click', async () => {
   const r = await api('/api/statements');
-  openSheet(`<span class="label">Month end</span><h2 class="disp" style="margin:0;font-size:24px">${r.count} statements · ₹${inr(r.total)}</h2>
+  openSheet(`<span class="label">${t('misc.monthEnd')}</span><h2 class="disp" style="margin:0;font-size:24px">${r.count} statements · ₹${inr(r.total)}</h2>
     <div class="list">${r.statements.map((st) => `<div class="row" style="cursor:default"><div><b>${esc(st.to)}</b><div class="sub">${st.kind === 'company' ? 'company account' : 'khata'}</div></div>
-      <div style="display:flex;gap:8px;align-items:center"><span class="amt due">₹${inr(st.total)}</span><a class="pop go sm" href="${esc(st.wa)}" target="_blank" rel="noopener" aria-label="Send on WhatsApp">WA</a>${st.mail ? `<a class="pop sm" href="${esc(st.mail)}" aria-label="Send by email">✉</a>` : ''}</div></div>`).join('')}</div>
-    <button class="pop ghost" data-close>Close</button>`);
+      <div style="display:flex;gap:8px;align-items:center"><span class="amt due">₹${inr(st.total)}</span><a class="pop go sm" href="${esc(st.wa)}" target="_blank" rel="noopener" aria-label="Send on WhatsApp">WA</a>${st.mail ? `<a class="pop sm" href="${esc(st.mail)}" aria-label="${t('khata.email')}">✉</a>` : ''}</div></div>`).join('')}</div>
+    <button class="pop ghost" data-close>${t('khata.close')}</button>`);
 });
 // Refer a shop: share the invite card with a short message.
 $('#invite').addEventListener('click', async () => {

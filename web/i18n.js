@@ -81,6 +81,13 @@ export const EN = {
   'intro.any': 'Any Indian language. Any mix with English.', 'intro.start': 'Start',
   'inbox.title': 'Money without a bill', 'inbox.lead': 'These payments came in but did not match an open bill.',
   'inbox.toBill': 'Match to a bill', 'inbox.toKhata': 'Khata repayment', 'inbox.sale': 'Count as a sale', 'inbox.from': 'from {name}',
+  'misc.nothingYet': 'Nothing yet. Say the first order.', 'misc.noMessages': 'No messages yet.', 'misc.micBlocked': 'Microphone is blocked',
+  'misc.micAllow': 'Allow it, or type instead', 'misc.micHttps': 'Open the https link, or type instead', 'misc.makePoster': 'Make a poster',
+  'misc.typeIt': 'Voice is off on this copy. Type it the way you would say it.', 'misc.receipt': 'Receipt', 'misc.oneTap': 'One tap each. Opens WhatsApp with the message ready.',
+  'misc.monthEnd': 'Month end', 'misc.location': 'Use my location', 'misc.locationDenied': 'Location not allowed', 'misc.outsideIndia': 'Location is outside India',
+  'misc.howPaid': 'How is it paid', 'misc.alreadySaved': 'Already saved', 'bill.advance': '₹{n} advance', 'bill.overpay': 'More than due: ₹{n} becomes advance.',
+  'profile.customerScreenSub': 'A second phone facing the customer.', 'profile.howWellSub': '47 of 52 spoken orders right, 7 languages.',
+  'profile.imagesSub': 'Refer card, posters and screens. Opens for anyone.',
   'toast.saved': 'Saved', 'toast.removed': 'Removed', 'toast.menuUpdated': 'Menu updated', 'toast.shared': 'Shared',
   'toast.added': 'Customer added', 'toast.needNumber': 'Please enter a 10-digit number', 'toast.offline': 'Could not reach the server.',
 };

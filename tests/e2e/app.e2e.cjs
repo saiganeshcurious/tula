@@ -10,10 +10,11 @@ const BASE = process.argv[2] || 'http://localhost:3000';
 const NO_KEY = process.argv.includes('--no-key');
 const results = [];
 let cleanup = async () => {};
+let shotOnFail = async () => {};
 const step = async (name, fn) => {
   if (process.env.E2E_VERBOSE) console.log('> ' + name, Math.round(process.memoryUsage().rss / 1e6) + 'MB');
   try { await fn(); results.push(['ok', name]); }
-  catch (e) { results.push(['FAIL', name, String(e.message || e).split('\n')[0]]); await cleanup().catch(() => {}); }
+  catch (e) { results.push(['FAIL', name, String(e.message || e).split('\n')[0]]); if (process.env.E2E_SHOTS) await shotOnFail(name).catch(() => {}); await cleanup().catch(() => {}); }
 };
 
 process.on('unhandledRejection', (e) => { console.log('unhandled:', String(e && e.message || e).split('\n')[0]); });
@@ -40,6 +41,7 @@ process.on('unhandledRejection', (e) => { console.log('unhandled:', String(e && 
     return { status: r.status, json: await r.json().catch(() => null) };
   }, [p, body, method]);
   const closeCard = async () => { if (await o.isVisible('#card')) { const b = await o.$('#card [data-act=cancel], #card [data-act=done]'); if (b) await b.click(); else await o.click('#cardBg', { position: { x: 10, y: 10 } }); } };
+  shotOnFail = async (n) => { await o.screenshot({ path: `${process.env.E2E_SHOTS}/fail-${n.replace(/\W+/g, '-').slice(0, 40)}.png` }); console.log('html', (await o.evaluate(() => [document.querySelector('#sheet').hidden, document.querySelector('#card').hidden, document.querySelector('#cardBg').hidden, document.activeElement?.id]).catch(() => [])).join(',')); };
   cleanup = async () => { await o.evaluate(() => { for (const id of ['sheet', 'card', 'cardBg', 'intro']) { const el = document.getElementById(id); if (el) el.hidden = true; } }); };
   const tab = async (name) => { await o.click(`nav.tabs button[data-tab="${name}"]`); await o.waitForSelector(`#tab-${name}:not([hidden])`); };
 
@@ -289,9 +291,10 @@ process.on('unhandledRejection', (e) => { console.log('unhandled:', String(e && 
     await o.click('#sheet [data-khata] >> nth=0');
     await o.waitForSelector('#sheet:not([hidden]) [data-account]');
     await o.click('#sheet [data-account] >> nth=0');
-    await o.waitForFunction(() => document.querySelector('#inboxChip').hidden || document.querySelector('#sheet').hidden);
-    const left = (await api('/api/alerts/unmatched')).json.alerts.filter((a) => /e2e-inbox/.test(a.reference || ''));
-    assert.equal(left.length, 0);
+    let left = 1;
+    for (let i = 0; i < 20 && left; i++) { left = (await api('/api/alerts/unmatched')).json.alerts.filter((a) => /e2e-inbox/.test(a.reference || '')).length; if (left) await o.waitForTimeout(300); }
+    assert.equal(left, 0, 'both inbox payments sorted');
+    await cleanup();
   });
 
   await step('payments: owner marks a waiting bill paid by UPI by hand', async () => {

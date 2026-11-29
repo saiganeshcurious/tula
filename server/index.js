@@ -59,9 +59,11 @@ async function tts(text, lang) {
   return a;
 }
 
-async function handleLine(text, extra = {}, hint = null) {
+async function handleLine(text, extra = {}, hint = null, uiLang = null) {
   const ctx = E.context(db);
   const parsed = await understand(text, ctx, hint);
+  // A line in English or Roman letters is answered in the app's language (the owner chose it).
+  if (uiLang && /^[a-z]{2}$/.test(uiLang) && (!parsed.lang || parsed.lang === 'en')) parsed.lang = uiLang;
   const draft = E.draftFrom(db, parsed, text);
   return { ...extra, transcript: text, draft: publicDraft(draft) };
 }
@@ -83,13 +85,14 @@ async function api(req, res, path) {
     const t0 = Date.now();
     const stt = await transcribe(audio, req.headers['content-type'] || 'audio/webm');
     if (!stt.text) return send(res, 200, { transcript: '', draft: { kind: 'unknown', say: "Didn't catch that. Please say it again.", lang: stt.lang || 'en' } });
-    const out = await handleLine(stt.text, { stt_lang: stt.lang, ms: { stt: stt.ms } }, new URL(req.url, 'http://x').searchParams.get('hint'));
+    const qs = new URL(req.url, 'http://x').searchParams;
+    const out = await handleLine(stt.text, { stt_lang: stt.lang, ms: { stt: stt.ms } }, qs.get('hint'), qs.get('ui'));
     out.ms.total = Date.now() - t0;
     return send(res, 200, out);
   }
   if (path === '/api/parse' && m === 'POST') {
-    const { text, hint } = await jsonBody(req);
-    return send(res, 200, await handleLine(String(text || ''), {}, hint || null));
+    const { text, hint, ui } = await jsonBody(req);
+    return send(res, 200, await handleLine(String(text || ''), {}, hint || null, ui || null));
   }
   let mm;
   if ((mm = path.match(/^\/api\/drafts\/(\w+)\/answer$/)) && m === 'POST') {
@@ -263,7 +266,7 @@ createServer(async (req, res) => {
     if (path === '/download' || path === '/tula.apk') {
       const apk = process.env.APK_FILE || join(ROOT, 'dist', 'tula.apk');
       try { const buf = await readFile(apk); res.writeHead(200, { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="tula.apk"', 'content-length': buf.length, 'cache-control': 'no-cache' }); return res.end(buf); }
-      catch { return send(res, 404, '<h1>The Android app is not on this server yet.</h1>', 'text/html; charset=utf-8'); }
+      catch { res.writeHead(302, { location: 'https://github.com/saiganeshcurious/tula/releases/latest/download/tula.apk' }); return res.end(); }
     }
     const pm = path.match(/^\/pay\/(\w+)$/);
     if (pm) return await payPage(res, pm[1]);

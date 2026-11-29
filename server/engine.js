@@ -11,6 +11,7 @@ export const events = new EventEmitter();
 events.setMaxListeners(100);
 
 const drafts = new Map(); // draft id -> draft, kept 15 minutes
+const PUBLIC = (process.env.PUBLIC_URL || '').replace(/\/$/, ''); // full address for links in customer messages
 const DRAFT_TTL = 15 * 60e3;
 const OPEN_BILL_WINDOW = 3 * 3600e3; // a UPI alert matches bills from the last 3 hours
 
@@ -48,7 +49,13 @@ export function draftFrom(db, parsed, said) {
   const base = { said, lang, parsed };
 
   if (parsed.intent === 'question') return answer(db, ctx, parsed, lang, said);
-  if (parsed.intent === 'undo') return keep({ ...base, kind: 'undo', say: say('undone', lang), ready: true });
+  if (parsed.intent === 'undo') {
+    const last = db.prepare("SELECT * FROM entries WHERE status != 'void' AND said != '' ORDER BY id DESC LIMIT 1").get();
+    if (!last) return keep({ ...base, kind: 'unknown', say: say('again', lang) });
+    const e = getEntry(db, last.id);
+    const what = e.kind === 'payment' ? `${first(e.customer || '')} ${inr(e.total)}` : `${itemsLine(e.items)} ${inr(e.total)}`;
+    return keep({ ...base, kind: 'undo', target: last.id, what, say: say('undoAsk', lang, { what }), ready: true });
+  }
   if (parsed.intent === 'menu' && parsed.menu?.length) {
     const lines = parsed.menu.map((m) => { const ex = matchItem(ctx.items, m.name); const same = ex && ex.score >= 0.9; return { name: same ? ex.item.name : m.name, price: m.price, was: same ? ex.item.price : null }; });
     return keep({ ...base, kind: 'menu', menu: lines, ready: true, say: say('menuReady', lang, { n: lines.length, list: lines.map((l) => `${l.name} ${l.price}`).join(', ') }) });
@@ -60,8 +67,11 @@ export function draftFrom(db, parsed, said) {
     if (who.choose) return keep({ ...base, kind: 'payment', amount: parsed.amount, method: parsed.method || 'cash', needs: { type: 'which', options: who.choose.map(pick) }, say: say('which', lang, { name: parsed.customer }) });
     if (!who.one || !parsed.amount) return keep({ ...base, kind: 'unknown', say: say('again', lang) });
     const bal = balanceOf(db, who.one.id);
-    return keep({ ...base, kind: 'payment', account: pick(who.one), amount: Math.round(parsed.amount), method: parsed.method || 'cash', balance_after: bal - Math.round(parsed.amount), ready: true,
-      say: say('repaid', lang, { name: first(who.one.name), amount: Math.round(parsed.amount), balance: bal - Math.round(parsed.amount) }) });
+    const amt = Math.round(parsed.amount);
+    if (!(amt > 0) || amt > 1e7) return keep({ ...base, kind: 'unknown', say: say('again', lang) });
+    const after = bal - amt;
+    return keep({ ...base, kind: 'payment', account: pick(who.one), amount: amt, method: parsed.method || 'cash', balance_after: after, advance: after < 0 ? -after : 0, ready: true,
+      say: after < 0 ? say('repaidAdvance', lang, { name: first(who.one.name), amount: amt, advance: -after }) : say('repaid', lang, { name: first(who.one.name), amount: amt, balance: after }) });
   }
 
   if (parsed.intent !== 'sale' || !parsed.items?.length) return keep({ ...base, kind: 'unknown', say: say('again', lang) });
@@ -70,14 +80,17 @@ export function draftFrom(db, parsed, said) {
   const lines = []; const missing = [];
   for (const it of parsed.items) {
     const m = matchItem(ctx.items, it.name);
-    const qty = Number(it.qty) > 0 ? Number(it.qty) : 1;
+    const qty = it.qty === undefined || it.qty === null || it.qty === '' ? 1 : Number(it.qty);
+    if (!(qty > 0) || qty > 1000) return keep({ ...base, kind: 'unknown', say: say('again', lang) });
     if (!m) { missing.push({ name: it.name, qty }); continue; }
     lines.push({ item_id: m.item.id, name: m.item.name, qty, price: m.item.price, amount: Math.round(m.item.price * qty) });
   }
   const total = lines.reduce((s, l) => s + l.amount, 0);
 
   // Pay now, cash, or khata. A company name means it goes on that company's account.
-  let mode = parsed.mode || (parsed.company ? 'khata' : 'upi');
+  if (total > 1e6) return keep({ ...base, kind: 'unknown', say: say('again', lang) });
+  // Cash handed over means a cash sale, whichever path understood the line.
+  let mode = parsed.mode || (parsed.cash_given ? 'cash' : parsed.company ? 'khata' : 'upi');
   const d = { ...base, kind: 'sale', mode, lines, total, missing, cash_given: parsed.cash_given ?? null };
 
   if (missing.length) {
@@ -205,7 +218,8 @@ export function addContact(db, { name, phone, email = null, company = null, khat
         || { id: Number(db.prepare('INSERT INTO companies (name) VALUES (?)').run(String(company).trim()).lastInsertRowid) }).id;
     }
     const acct = db.prepare('SELECT * FROM accounts WHERE phone = ?').get(full);
-    if (acct) db.prepare('UPDATE accounts SET name = ?, email = COALESCE(?, email), company_id = COALESCE(?, company_id) WHERE id = ?').run(String(name).trim(), email || null, companyId, acct.id);
+    if (acct && norm(acct.name) !== norm(name)) throw Object.assign(new Error(`This number is already saved as ${acct.name}`), { status: 409 });
+    if (acct) db.prepare('UPDATE accounts SET email = COALESCE(?, email), company_id = COALESCE(?, company_id) WHERE id = ?').run(email || null, companyId, acct.id);
     else db.prepare('INSERT INTO accounts (name, phone, company_id, email, lang, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(String(name).trim(), full, companyId, email || null, 'en', now());
   }
   events.emit('event', { type: 'contacts_changed' });
@@ -229,7 +243,10 @@ function startKhata(db, d, contact) {
 
 // ---------- save ----------
 export function save(db, d, opts = {}) {
-  if (d.kind === 'undo') return undoLast(db, d.lang);
+  if (!drafts.has(d.id)) throw Object.assign(new Error('already saved'), { status: 409 });
+  if (d.kind === 'sale' && !d.ready) throw Object.assign(new Error('draft is not ready'), { status: 409 });
+  drafts.delete(d.id); // one draft, one save: a second tap gets "already saved"
+  if (d.kind === 'undo') return d.target ? voidEntry(db, d.target, d.lang) : undoLast(db, d.lang);
   if (d.kind === 'menu') {
     const up = db.prepare('INSERT INTO items (name, price) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET price = excluded.price');
     for (const m of d.menu) up.run(m.name, m.price);
@@ -237,7 +254,7 @@ export function save(db, d, opts = {}) {
     events.emit('event', { type: 'menu_changed' });
     return { menu: d.menu, say: say('saved', d.lang) };
   }
-  if (d.kind === 'payment') return savePayment(db, d.account.id, d.amount, d.method, d.lang, d.said);
+  if (d.kind === 'payment') return savePayment(db, d.account.id, d.amount, d.method, d.lang, d.said, null, opts.baseUrl);
   if (d.kind !== 'sale' || !d.ready) throw Object.assign(new Error('draft is not ready'), { status: 409 });
   const mode = opts.mode && ['upi', 'cash', 'khata'].includes(opts.mode) ? opts.mode : d.mode;
   if (mode === 'khata' && !d.account) throw Object.assign(new Error('khata needs a known customer'), { status: 409 });
@@ -262,13 +279,13 @@ export function save(db, d, opts = {}) {
   return out;
 }
 
-export function savePayment(db, accountId, amount, method, lang, said = '', ref = null) {
+export function savePayment(db, accountId, amount, method, lang, said = '', ref = null, baseUrl = PUBLIC) {
   const ts = now();
   const r = db.prepare(`INSERT INTO entries (ts, kind, mode, status, account_id, items, total, said, lang, paid_at, paid_via, pay_ref)
     VALUES (?, 'payment', ?, 'paid', ?, '[]', ?, ?, ?, ?, ?, ?)`).run(ts, method || 'cash', accountId, Math.round(amount), said, lang || 'en', ts, method || 'cash', ref);
   const entry = getEntry(db, Number(r.lastInsertRowid));
   const balance = balanceOf(db, accountId);
-  const message = queueMessage(db, 'repaid', accountId, entry, balance);
+  const message = queueMessage(db, 'repaid', accountId, entry, balance, baseUrl);
   events.emit('event', { type: 'khata_paid', entry, balance });
   return { entry, balance, message };
 }
@@ -306,8 +323,13 @@ export function paymentAlert(db, a) {
   const log = (result, entryId = null) => db.prepare('INSERT INTO alerts (amount, payer_name, source_app, reference, seen_at, result, entry_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(amount, a.payer_name || null, a.source_app || null, a.reference ? String(a.reference) : null, seen, result, entryId);
 
+  const source = a.via_notification ? 'notification' : a.source_app === 'demo' ? 'demo' : 'api';
+  const link = liveLink(db, amount);
+  // The payer is the khata customer this link was sent to: it is their repayment, not a counter bill.
+  const payerIsLinkOwner = link && a.payer_name && linkOwners(db, link).some((n) => matchPeople([{ name: n }], a.payer_name, 0.8).length);
+  if (link && (!open.length || payerIsLinkOwner)) return settleLink(db, link, amount, a, log, source);
   if (open.length === 1) {
-    const entry = markPaid(db, open[0].id, 'upi', a.reference);
+    const entry = markPaid(db, open[0].id, 'upi', a.reference, source);
     log('matched', entry.id);
     return { result: 'matched', entry, say: say('received', entry.lang, { amount }) };
   }
@@ -317,18 +339,38 @@ export function paymentAlert(db, a) {
     events.emit('event', { type: 'payment_choose', alert_id: out.alert_id, amount, options: out.options });
     return out;
   }
-  // A khata customer paying from their pay link.
-  const link = db.prepare('SELECT * FROM pay_links WHERE amount = ? AND used_at IS NULL ORDER BY created_at DESC').all(amount);
-  if (link.length === 1) {
-    db.prepare('UPDATE pay_links SET used_at = ? WHERE token = ?').run(now(), link[0].token);
-    const acct = db.prepare('SELECT * FROM accounts WHERE id = ?').get(link[0].account_id);
-    const res = savePayment(db, acct.id, amount, 'upi', acct.lang, '', a.reference || null);
-    log('matched', res.entry.id);
-    return { result: 'matched', entry: res.entry, balance: res.balance, say: say('repaid', acct.lang, { name: first(acct.name), amount, balance: res.balance }) };
-  }
   const r = log('unmatched');
   events.emit('event', { type: 'payment_unmatched', alert_id: Number(r.lastInsertRowid), amount, payer_name: a.payer_name || null });
   return { result: 'unmatched', say: say('received', 'en', { amount }) };
+}
+
+// The one live pay link for this amount, if any: unused, and still covered by what is owed.
+function liveLink(db, amount) {
+  const links = db.prepare('SELECT * FROM pay_links WHERE amount = ? AND used_at IS NULL ORDER BY created_at DESC').all(amount)
+    .filter((l) => (l.company_id ? companyBalance(db, l.company_id) : balanceOf(db, l.account_id)) >= amount);
+  return links.length === 1 ? links[0] : null;
+}
+const linkOwners = (db, l) => l.company_id
+  ? db.prepare('SELECT name FROM accounts WHERE company_id = ?').all(l.company_id).map((r) => r.name)
+  : [db.prepare('SELECT name FROM accounts WHERE id = ?').get(l.account_id)?.name].filter(Boolean);
+function settleLink(db, link, amount, a, log, source) {
+  db.prepare('UPDATE pay_links SET used_at = ? WHERE token = ?').run(now(), link.token);
+  if (link.company_id) {
+    // A company pays its month: each person's khata is cleared in turn, biggest first.
+    let left = amount, lastEntry = null;
+    const people = db.prepare('SELECT * FROM accounts WHERE company_id = ?').all(link.company_id)
+      .map((p) => ({ ...p, bal: balanceOf(db, p.id) })).filter((p) => p.bal > 0).sort((x, y) => y.bal - x.bal);
+    for (const p of people) { if (left <= 0) break; const part = Math.min(left, p.bal); lastEntry = savePayment(db, p.id, part, 'upi', p.lang, '', a.reference || null).entry; left -= part; }
+    if (left > 0 && people[0]) lastEntry = savePayment(db, people[0].id, left, 'upi', people[0].lang, '', a.reference || null).entry;
+    const co = db.prepare('SELECT * FROM companies WHERE id = ?').get(link.company_id);
+    log('matched', lastEntry?.id ?? null);
+    events.emit('event', { type: 'khata_paid', entry: lastEntry, balance: companyBalance(db, link.company_id), source });
+    return { result: 'matched', entry: lastEntry, balance: companyBalance(db, link.company_id), say: say('received', 'en', { amount }), company: co?.name };
+  }
+  const acct = db.prepare('SELECT * FROM accounts WHERE id = ?').get(link.account_id);
+  const res = savePayment(db, acct.id, amount, 'upi', acct.lang, '', a.reference || null);
+  log('matched', res.entry.id);
+  return { result: 'matched', entry: res.entry, balance: res.balance, say: say('repaid', acct.lang, { name: first(acct.name), amount, balance: res.balance }) };
 }
 
 // Payments that came in without a matching bill, newest first.
@@ -374,10 +416,10 @@ export function choosePayment(db, alertId, entryId) {
   return { result: 'matched', entry, say: say('received', entry.lang, { amount: entry.total }) };
 }
 
-function markPaid(db, entryId, via, ref) {
+function markPaid(db, entryId, via, ref, source = 'api') {
   db.prepare("UPDATE entries SET status = 'paid', paid_at = ?, paid_via = ?, pay_ref = ? WHERE id = ? AND status = 'open'").run(now(), via, ref ? String(ref) : null, entryId);
   const entry = getEntry(db, entryId);
-  events.emit('event', { type: 'bill_paid', entry });
+  events.emit('event', { type: 'bill_paid', entry, source });
   return entry;
 }
 
@@ -413,7 +455,7 @@ function answer(db, ctx, parsed, lang, said) {
   const base = { kind: 'answer', said, lang, parsed };
   if (parsed.question === 'collection_today') {
     const s = summary(db);
-    return keep({ ...base, data: s, say: say('collection', lang, { total: s.upi + s.cash + s.khata, upi: s.upi, cash: s.cash, khata: s.khata }) });
+    return keep({ ...base, data: s, say: say('collection', lang, { total: s.collected, upi: s.upi, cash: s.cash, khata: s.khata }) });
   }
   if (parsed.question === 'balance_of' && parsed.customer) {
     const who = resolve(ctx.people, parsed.customer);
@@ -439,25 +481,28 @@ export function upiLink(shop, amount, note) {
   return `upi://pay?${q.toString()}`;
 }
 
-export function payLink(db, accountId, amount, baseUrl = '') {
+export function payLink(db, accountId, amount, baseUrl = PUBLIC, companyId = null) {
   const token = id();
-  db.prepare('INSERT INTO pay_links (token, account_id, amount, created_at) VALUES (?, ?, ?, ?)').run(token, accountId, Math.round(amount), now());
+  // Only the newest link per person (or company) is live, so an old link never catches new money.
+  if (companyId) db.prepare('UPDATE pay_links SET used_at = ? WHERE company_id = ? AND used_at IS NULL').run(now(), companyId);
+  else db.prepare('UPDATE pay_links SET used_at = ? WHERE account_id = ? AND company_id IS NULL AND used_at IS NULL').run(now(), accountId);
+  db.prepare('INSERT INTO pay_links (token, account_id, company_id, amount, created_at) VALUES (?, ?, ?, ?, ?)').run(token, accountId, companyId, Math.round(amount), now());
   return { token, url: `${baseUrl}/pay/${token}` };
 }
 
 const dateStr = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
-function queueMessage(db, kind, accountId, entry, balance, baseUrl = '') {
+function queueMessage(db, kind, accountId, entry, balance, baseUrl = PUBLIC) {
   const shop = db.prepare('SELECT * FROM shop WHERE id = 1').get();
   const acct = db.prepare('SELECT * FROM accounts WHERE id = ?').get(accountId);
-  const firstEver = db.prepare("SELECT COUNT(*) AS n FROM messages WHERE account_id = ?").get(accountId).n === 0;
+  const firstEver = db.prepare("SELECT COUNT(*) AS n FROM entries WHERE account_id = ? AND id != ? AND status != 'void'").get(accountId, entry.id).n === 0;
   const link = balance > 0 ? payLink(db, accountId, balance, baseUrl) : null;
   let text;
   if (kind === 'khata_added') {
     text = `${shop.name} · ${dateStr(entry.ts)}\n${itemsLine(entry.items)}: ₹${inr(entry.total)} on khata\nBalance: ₹${inr(balance)}`;
     if (firstEver) text = `Hi ${first(acct.name)}, ${shop.name} has started a khata for you. You will get a line here for every entry.\n\n` + text;
   } else {
-    text = `${shop.name} · ${dateStr(entry.ts)}\nReceived ₹${inr(entry.total)}, thank you.\nBalance: ₹${inr(balance)}`;
+    text = `${shop.name} · ${dateStr(entry.ts)}\nReceived ₹${inr(entry.total)}, thank you.\n${balance < 0 ? `Advance with us: ₹${inr(-balance)}` : `Balance: ₹${inr(balance)}`}`;
   }
   if (link) text += `\nPay now: ${link.url}`;
   text += '\nReply if anything is wrong. Reply STOP to stop these.';
@@ -470,7 +515,7 @@ function queueMessage(db, kind, accountId, entry, balance, baseUrl = '') {
 export const waLink = (phone, text) => `https://wa.me/${String(phone).replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 
 // Month-end statement for one person or a whole company.
-export function statement(db, kind, refId, baseUrl = '') {
+export function statement(db, kind, refId, baseUrl = PUBLIC) {
   const shop = db.prepare('SELECT * FROM shop WHERE id = 1').get();
   const accts = kind === 'company'
     ? db.prepare('SELECT * FROM accounts WHERE company_id = ?').all(refId)
@@ -491,7 +536,7 @@ export function statement(db, kind, refId, baseUrl = '') {
     }
   }
   const who = company ? company.name : first(accts[0].name);
-  const link = total > 0 ? payLink(db, accts[0].id, total, baseUrl) : null;
+  const link = total > 0 ? payLink(db, accts[0].id, total, baseUrl, company ? company.id : null) : null;
   let text = `${shop.name} · statement for ${who}\n${lines.join('\n')}\n\nTotal due: ₹${inr(total)}`;
   if (link) text += `\nPay now: ${link.url}`;
   const email = company ? company.email : accts[0].email;

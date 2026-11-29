@@ -108,7 +108,7 @@ export function rulePost(line) {
   const from = line.match(/(?:from|starting|se shuru|nunchi)\s*(?:rs\.?|₹)?\s*(\d+)|(?:rs\.?|₹)\s*(\d+)/i);
   const greeting = /\b(happy|wish|wishes|greet)\b/.test(t) && !pct;
   const launched = /\b(launch|launched|new|arrived)\b/.test(t);
-  const subject = line.replace(/\b(share|with everyone|to everyone|to all|all customers|customers|offer|launched|launch|available|please|wish|wishes)\b/gi, ' ')
+  const subject = line.replace(/\b(share|cheyyi|cheyyandi|andariki|andarki|sabko|bhejo|bhej do|karo|lo|with everyone|to everyone|to all|all customers|customers|offer|launched|launch|available|please|wish|wishes|percent|off)\b/gi, ' ')
     .replace(/(\d{1,2})\s*(%|percent|per cent|pc)\s*(off)?/gi, ' ').replace(/[,.!]/g, ' ').replace(/\s+/g, ' ').trim();
   return {
     type: greeting ? 'greeting' : launched ? 'new' : 'offer', occasion,
@@ -170,7 +170,7 @@ export function ruleParse(line, ctx) {
   if (line.includes(',') && !/\d/.test(firstChunk) && wordToNumber(norm(firstChunk).split(' ')[0]) === null && firstChunk.trim().split(/\s+/).length <= 3 && !matchItem(ctx.items, firstChunk)) {
     base.customer = firstChunk.trim();
     rest = norm(line.slice(firstChunk.length + 1));
-  } else if (matchPeople(people, firstWord, 0.85).length && !matchItem(ctx.items, firstWord)) {
+  } else if ((matchPeople(people, firstWord, 0.85).length || (has(t, KHATA_WORDS) && /^\p{Lu}/u.test(line.trim()) && wordToNumber(firstWord) === null)) && !matchItem(ctx.items, firstWord)) {
     base.customer = firstWord;
     rest = t.split(' ').slice(1).join(' ');
   }
@@ -185,10 +185,11 @@ export function ruleParse(line, ctx) {
     return { ...base, intent: 'payment', amount: Number(pay[1] || pay[2]), method: has(rest, CASH_WORDS) ? 'cash' : has(rest, UPI_WORDS) ? 'upi' : null };
   }
 
-  // Items with quantities.
+  // Items with quantities. "2 chai" (number first) or "chai 2" (number after): decided by how the line starts.
   const words = rest.split(' ');
   const used = new Set();
   let qty = null;
+  const qtyAfter = words.length > 1 && wordToNumber(words[0]) === null && !!matchItem(ctx.items, words[0]);
   for (let i = 0; i < words.length; i++) {
     const n = wordToNumber(words[i]);
     if (n !== null) { qty = n; continue; }
@@ -199,9 +200,14 @@ export function ruleParse(line, ctx) {
       const phrase = span_words.join(' ');
       const m = matchItem(ctx.items, phrase);
       if (m && m.score >= (span > 1 ? 0.85 : 0.8) && !used.has(i)) {
-        base.items.push({ name: m.item.name, qty: qty ?? 1 });
+        let q = qty;
+        // "chai 2": a number right after the item, when no other item follows it, is this item's quantity.
+        const after = words[i + span] !== undefined ? wordToNumber(words[i + span]) : null;
+        const nextIsItem = words[i + span + 1] !== undefined && matchItem(ctx.items, words[i + span + 1]);
+        if (q === null && after !== null && (qtyAfter || !nextIsItem) && !/^(diya|diye|note|ichadu|kottaru)$/.test(words[i + span + 1] || '')) { q = after; used.add(i + span); }
+        base.items.push({ name: m.item.name, qty: q ?? 1 });
         for (let k = i; k < i + span; k++) used.add(k);
-        qty = null; i += span - 1;
+        qty = null; i += span - 1 + (used.has(i + span) ? 1 : 0);
         break;
       }
     }

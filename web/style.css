@@ -291,3 +291,9 @@ nav.tabs button[aria-current="page"] { background: var(--saffron-soft); color: v
 .listen.on { color: var(--green); } .listen.on i { background: var(--green); animation: ping 1.4s ease-out infinite; }
 .sendrow .pop .i { width: 20px; height: 20px; }
 .card .linkbtn { justify-self: center; }
+
+/* fixes from the QA sweep */
+.profile > div { min-width: 0; overflow-wrap: anywhere; }
+.line { grid-template-columns: minmax(34px, auto) 1fr auto; }
+.pop:disabled { opacity: .6; cursor: progress; }
+@media (max-width: 560px) { table.t th:nth-child(2), table.t td:nth-child(2) { display: none; } }
