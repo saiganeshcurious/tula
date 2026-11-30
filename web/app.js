@@ -159,7 +159,7 @@ let recHint = null, recBtn = null;
 async function startRec(hint = null, btn = null) {
   if (recording) return;
   recHint = hint; recBtn = btn || mic;
-  if (!S?.voice) { setHint(t('home.voiceOff'), ''); $('#typeForm').hidden = false; $('#typeIn').focus(); return; }
+  if (!S?.voice) { if (browserListen(hint)) return; setHint(t('home.voiceOff'), ''); $('#typeForm').hidden = false; $('#typeIn').focus(); return; }
   player.pause();
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
@@ -172,6 +172,20 @@ async function startRec(hint = null, btn = null) {
   } catch {
     setHint(t('misc.micBlocked'), location.protocol === 'https:' || location.hostname === 'localhost' ? t('misc.micAllow') : t('misc.micHttps')); $('#typeForm').hidden = false;
   }
+}
+// No server voice key: use the phone's own speech recognition (Chrome), then the same text path.
+let srec = null;
+function browserListen(hint) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return false;
+  if (srec) { try { srec.stop(); } catch {} return true; }
+  srec = new SR(); const l = lang(); srec.lang = (l === 'en' ? 'en' : l) + '-IN'; srec.interimResults = false; srec.maxAlternatives = 1;
+  const b = recBtn; b.classList.add('rec'); if (b === mic) setHint(t('home.listening'), t('home.tapAgain'));
+  let got = false;
+  srec.onresult = (e) => { got = true; const text = e.results[0][0].transcript; sendText(text, hint === 'post' ? 'posts' : null, hint === 'menu' ? 'menu' : null); };
+  srec.onerror = () => { if (!got) { $('#typeForm').hidden = false; toast(t('home.voiceOff')); } };
+  srec.onend = () => { b.classList.remove('rec'); srec = null; resetMic(); };
+  try { srec.start(); } catch { srec = null; b.classList.remove('rec'); return false; }
+  return true;
 }
 function stopRec() { if (!recording) return; recording = false; recBtn?.classList.remove('rec'); rec?.stop(); }
 mic.addEventListener('pointerdown', (e) => { e.preventDefault(); downAt = Date.now(); if (recording) return stopRec(); startRec(); });
@@ -199,7 +213,7 @@ async function sendAudio(blob) {
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-voice]'); if (!b) return;
-  if (!S?.voice) return typeSheet(b.dataset.voice);
+  if (!S?.voice) { recBtn = b; if (browserListen(b.dataset.voice)) return; return typeSheet(b.dataset.voice); }
   if (recording) return stopRec(); startRec(b.dataset.voice, b);
 });
 // When voice is off (no key), the same thing can be typed.
